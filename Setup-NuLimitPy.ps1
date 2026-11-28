@@ -68,7 +68,7 @@ Get-Process -Name "NuLimitPy" -ErrorAction SilentlyContinue | Stop-Process -Forc
 Write-Host "======================================================================" -ForegroundColor DarkCyan
 Write-Host "  NuLimitPy v2.0 - Pure Native C# WPF Desktop .EXE Builder (Zero Web) " -ForegroundColor Cyan
 Write-Host "  Telegram: https://t.me/NuLimit                                      " -ForegroundColor Gray
-Write-Host "  Build Stamp : R4-COPILOT / 2026-11-28 (Trade+Crash+Nova AI+Fonts)   " -ForegroundColor Yellow
+Write-Host "  Build Stamp : R4a-FIX / 2026-11-28 (ToDoubleList+Speak patched)     " -ForegroundColor Yellow
 Write-Host "======================================================================" -ForegroundColor DarkCyan
 
 Write-Step "1/4" "Preparing NuLimitPy directory structure at: $ProjectRoot"
@@ -3464,6 +3464,21 @@ namespace NuLimitPy
             List<object> l = v as List<object>;
             if (l != null) return l;
             throw new Exception("TypeError: expected sequence list");
+        }
+
+        private static List<double> ToDoubleList(object v)
+        {
+            List<double> res = new List<double>();
+            List<object> l = v as List<object>;
+            if (l == null) return res;
+            for (int i = 0; i < l.Count; i++)
+            {
+                double d;
+                try { d = Convert.ToDouble(l[i], CultureInfo.InvariantCulture); }
+                catch { continue; }
+                if (!double.IsNaN(d) && !double.IsInfinity(d)) res.Add(d);
+            }
+            return res;
         }
 
         private static bool ToBool(object v)
@@ -9229,7 +9244,17 @@ kick();
             {
                 if (_synth == null)
                 {
-                    System.Reflection.Assembly asm = System.Reflection.Assembly.LoadWithPartialName("System.Speech");
+                    // System.Speech lives in the GAC on .NET 4.x - load by strong
+                    // name (Assembly.LoadWithPartialName is deprecated).
+                    System.Reflection.Assembly asm = null;
+                    try
+                    {
+                        asm = System.Reflection.Assembly.Load("System.Speech, Version=3.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35");
+                    }
+                    catch
+                    {
+                        asm = null;
+                    }
                     if (asm == null) return;
                     Type t = asm.GetType("System.Speech.Synthesis.SpeechSynthesizer");
                     if (t == null) return;
