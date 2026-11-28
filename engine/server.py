@@ -91,6 +91,18 @@ class NuLimitRequestHandler(http.server.BaseHTTPRequestHandler):
                 self.wfile.write(data)
                 return
 
+        if parsed.path == "/api/saynaa-portable.zip":
+            kit_file = ROOT_DIR / "Saynaa-Portable-Win11.zip"
+            if kit_file.is_file():
+                data = kit_file.read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/zip")
+                self.send_header("Content-Disposition", 'attachment; filename="Saynaa-Portable-Win11.zip"')
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+                return
+
         if parsed.path == "/api/installer-ps1":
             ps1_file = ROOT_DIR / "Setup-NuLimitPy.ps1"
             if ps1_file.is_file():

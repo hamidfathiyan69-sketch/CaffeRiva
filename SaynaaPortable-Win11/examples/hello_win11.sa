@@ -1,0 +1,19 @@
+print("Hello Saynaa on Windows 11!")
+name = "NuLimit"
+print("Welcome " + name)
+
+import re
+m = re.findall("\\d+", "saynaa 2026 rocks 11")
+print("numbers found: " + str(m))
+
+class Person
+  function _init(name)
+    this.name = name
+  end
+  function _str
+    return "Person(" + this.name + ")"
+  end
+end
+
+p = Person("Ali")
+print(str(p))
