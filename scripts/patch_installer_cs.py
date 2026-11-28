@@ -41,7 +41,7 @@ def main():
     if end_idx < 0:
         sys.exit("FATAL: end marker not found")
 
-    new_installer = installer[:search_from] + payload + installer[end_idx + 1:]
+    new_installer = installer[:search_from] + payload + installer[end_idx + 2:]
 
     with io.open(INSTALLER, "w", encoding="utf-8", newline="") as f:
         f.write(new_installer)

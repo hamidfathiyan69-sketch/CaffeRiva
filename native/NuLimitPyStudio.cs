@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Net;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
@@ -1154,6 +1156,146 @@ namespace NuLimitPy
                 return info;
             };
 
+            env["procs"] = (PipeCallable)delegate(List<object> args, Dictionary<string, object> kw)
+            {
+                List<object> rows = new List<object>();
+                List<System.Diagnostics.Process> ps = new List<System.Diagnostics.Process>(
+                    System.Diagnostics.Process.GetProcesses());
+                List<KeyValuePair<double, System.Diagnostics.Process>> ranked =
+                    new List<KeyValuePair<double, System.Diagnostics.Process>>();
+                for (int i = 0; i < ps.Count; i++)
+                {
+                    double mem = 0;
+                    try { mem = ps[i].WorkingSet64 / 1048576.0; } catch { continue; }
+                    ranked.Add(new KeyValuePair<double, System.Diagnostics.Process>(mem, ps[i]));
+                }
+                ranked.Sort(delegate(KeyValuePair<double, System.Diagnostics.Process> a, KeyValuePair<double, System.Diagnostics.Process> b)
+                {
+                    return b.Key.CompareTo(a.Key);
+                });
+                int take = Math.Min(40, ranked.Count);
+                for (int i = 0; i < take; i++)
+                {
+                    Dictionary<string, object> d = new Dictionary<string, object>();
+                    try
+                    {
+                        d["name"] = ranked[i].Value.ProcessName;
+                        d["pid"] = (double)ranked[i].Value.Id;
+                        d["mem_mb"] = Math.Round(ranked[i].Key, 1);
+                        d["title"] = ranked[i].Value.MainWindowTitle ?? "";
+                    }
+                    catch
+                    {
+                        continue;
+                    }
+                    rows.Add(d);
+                }
+                foreach (System.Diagnostics.Process p in ps)
+                {
+                    try { p.Dispose(); } catch { }
+                }
+                return rows;
+            };
+
+            env["prices"] = (PipeCallable)delegate(List<object> args, Dictionary<string, object> kw)
+            {
+                string spec = args.Count > 0 && args[0] != null ? FormatValue(args[0], true) : "BTCUSDT,ETHUSDT";
+                string[] syms = spec.Split(new char[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries);
+                Dictionary<string, object> outp = new Dictionary<string, object>();
+                int max = Math.Min(6, syms.Length);
+                for (int i = 0; i < max; i++)
+                {
+                    string sym = syms[i].Trim().ToUpper(CultureInfo.InvariantCulture);
+                    List<Candle> cs;
+                    if (MarketClient.TryFetchCandles(sym, "5m", 2, out cs) && cs != null && cs.Count >= 2)
+                    {
+                        Dictionary<string, object> d = new Dictionary<string, object>();
+                        d["price"] = cs[cs.Count - 1].Close;
+                        d["chg_5m_pct"] = Math.Round((cs[cs.Count - 1].Close / cs[0].Close - 1.0) * 100.0, 3);
+                        d["source"] = MarketClient.LastEndpoint;
+                        outp[sym] = d;
+                    }
+                    else
+                    {
+                        outp[sym] = "unreachable: " + MarketClient.LastError;
+                    }
+                }
+                return outp;
+            };
+
+            env["ema"] = (PipeCallable)delegate(List<object> args, Dictionary<string, object> kw)
+            {
+                List<object> seq = ToList(args[0]);
+                int period = 9;
+                if (args.Count > 1 && args[1] != null) period = Math.Max(1, (int)Convert.ToDouble(args[1], CultureInfo.InvariantCulture));
+                double[] src = new double[seq.Count];
+                for (int i = 0; i < seq.Count; i++) src[i] = Convert.ToDouble(seq[i], CultureInfo.InvariantCulture);
+                double[] vals = TradeSignals.Ema(src, period);
+                List<object> res = new List<object>();
+                for (int i = 0; i < vals.Length; i++) res.Add(Math.Round(vals[i], 6));
+                return res;
+            };
+
+            env["rsi"] = (PipeCallable)delegate(List<object> args, Dictionary<string, object> kw)
+            {
+                List<object> seq = ToList(args[0]);
+                int period = 14;
+                if (args.Count > 1 && args[1] != null) period = Math.Max(2, (int)Convert.ToDouble(args[1], CultureInfo.InvariantCulture));
+                double[] src = new double[seq.Count];
+                for (int i = 0; i < seq.Count; i++) src[i] = Convert.ToDouble(seq[i], CultureInfo.InvariantCulture);
+                double[] vals = TradeSignals.Rsi(src, period);
+                return vals.Length > 0 ? (object)Math.Round(vals[vals.Length - 1], 2) : 0.0;
+            };
+
+            env["median"] = (PipeCallable)delegate(List<object> args, Dictionary<string, object> kw)
+            {
+                List<object> seq = ToList(args[0]);
+                List<double> nums = new List<double>();
+                for (int i = 0; i < seq.Count; i++) nums.Add(Convert.ToDouble(seq[i], CultureInfo.InvariantCulture));
+                nums.Sort();
+                if (nums.Count == 0) return 0.0;
+                int mid = nums.Count / 2;
+                return nums.Count % 2 == 1 ? nums[mid] : (nums[mid - 1] + nums[mid]) / 2.0;
+            };
+
+            env["crash_stats"] = (PipeCallable)delegate(List<object> args, Dictionary<string, object> kw)
+            {
+                return CrashMath.Stats(ToDoubleList(args[0]));
+            };
+
+            env["crash_estimate"] = (PipeCallable)delegate(List<object> args, Dictionary<string, object> kw)
+            {
+                return CrashMath.Estimate(ToDoubleList(args[0]));
+            };
+
+            env["risk"] = (PipeCallable)delegate(List<object> args, Dictionary<string, object> kw)
+            {
+                double entry = Convert.ToDouble(args.Count > 0 ? args[0] : 0.0, CultureInfo.InvariantCulture);
+                double stop = Convert.ToDouble(args.Count > 1 ? args[1] : 0.0, CultureInfo.InvariantCulture);
+                double bal = Convert.ToDouble(args.Count > 2 ? args[2] : 0.0, CultureInfo.InvariantCulture);
+                double riskPct = Convert.ToDouble(args.Count > 3 ? args[3] : 2.0, CultureInfo.InvariantCulture);
+                double lev = 10.0;
+                if (args.Count > 4 && args[4] != null) lev = Convert.ToDouble(args[4], CultureInfo.InvariantCulture);
+                if (kw != null && kw.ContainsKey("lev")) lev = Convert.ToDouble(kw["lev"], CultureInfo.InvariantCulture);
+                double slPct = entry > 0 ? Math.Abs(entry - stop) / entry : 0.0;
+                if (slPct <= 0) slPct = 0.005;
+                double posUsd = bal * riskPct / 100.0 / slPct;
+                Dictionary<string, object> d = new Dictionary<string, object>();
+                d["pos_usd"] = Math.Round(posUsd, 2);
+                d["coin"] = entry > 0 ? Math.Round(posUsd / entry, 6) : 0.0;
+                d["margin_usd"] = Math.Round(posUsd / Math.Max(1.0, lev), 2);
+                d["loss_at_sl_usd"] = Math.Round(bal * riskPct / 100.0, 2);
+                d["liq_price"] = Math.Round(entry * (1.0 - 0.92 / Math.Max(1.0, lev)), 6);
+                return d;
+            };
+
+            env["alert"] = (PipeCallable)delegate(List<object> args, Dictionary<string, object> kw)
+            {
+                string msg = args.Count > 0 ? FormatValue(args[0], true) : "alert";
+                CrashMath.BeepNotify();
+                return "ALERT: " + msg;
+            };
+
             env["verify_gate"] = (PipeCallable)delegate(List<object> args, Dictionary<string, object> kw)
             {
                 gateState[0]++;
@@ -1965,6 +2107,51 @@ namespace NuLimitPy
             }
         }
 
+
+        public static bool TryFetchTickers24h(out List<Ticker24> tickers)
+        {
+            tickers = new List<Ticker24>();
+            string err;
+            string[] hosts = new string[] { "https://data-api.binance.vision/api/v3/ticker/24hr", "https://api.binance.com/api/v3/ticker/24hr" };
+            for (int h = 0; h < hosts.Length; h++)
+            {
+                string body = HttpGet(hosts[h], out err);
+                if (body == null || body.Length < 100) continue;
+                try
+                {
+                    object root = MiniJson.Parse(body);
+                    List<object> rows = MiniJson.AsList(root);
+                    if (rows == null) continue;
+                    List<Ticker24> all = new List<Ticker24>();
+                    for (int i = 0; i < rows.Count; i++)
+                    {
+                        Dictionary<string, object> d = MiniJson.AsDict(rows[i]);
+                        if (d == null) continue;
+                        object symObj, lastObj, chgObj, volObj;
+                        string sym = d.TryGetValue("symbol", out symObj) ? (MiniJson.AsStr(symObj) ?? "") : "";
+                        if (!sym.EndsWith("USDT", StringComparison.Ordinal)) continue;
+                        if (sym.IndexOf("UP", StringComparison.Ordinal) >= 0 || sym.IndexOf("DOWN", StringComparison.Ordinal) >= 0) continue;
+                        if (sym.IndexOf("BULL", StringComparison.Ordinal) >= 0 || sym.IndexOf("BEAR", StringComparison.Ordinal) >= 0) continue;
+                        Ticker24 t = new Ticker24();
+                        t.Symbol = sym;
+                        t.LastPrice = d.TryGetValue("lastPrice", out lastObj) ? MiniJson.AsNum(lastObj) : 0;
+                        t.ChangePct = d.TryGetValue("priceChangePercent", out chgObj) ? MiniJson.AsNum(chgObj) : 0;
+                        t.QuoteVolume = d.TryGetValue("quoteVolume", out volObj) ? MiniJson.AsNum(volObj) : 0;
+                        if (t.QuoteVolume > 5000000.0 && t.LastPrice > 0) all.Add(t);
+                    }
+                    all.Sort(delegate(Ticker24 a, Ticker24 b) { return b.ChangePct.CompareTo(a.ChangePct); });
+                    tickers = all.GetRange(0, Math.Min(12, all.Count));
+                    LastEndpoint = h == 0 ? "BINANCE-VISION" : "BINANCE";
+                    LastError = "";
+                    return true;
+                }
+                catch (Exception ex)
+                {
+                    LastError = ex.Message;
+                }
+            }
+            return false;
+        }
         private static string HttpGet(string url, out string err)
         {
             err = "";
@@ -2522,7 +2709,7 @@ namespace NuLimitPy
             dc.DrawLine(MakePen(col, 1.1, true), new Point(plotLeft, y), new Point(plotLeft + plotW, y));
             dc.DrawRectangle(B(Color.FromArgb(160, 10, 11, 15)), null, new Rect(plotLeft + 4, y - 8, label.Length * 6.4 + 10, 15));
             dc.DrawRectangle(null, MakePen(col, 1, false), new Rect(plotLeft + 4, y - 8, label.Length * 6.4 + 10, 15));
-            DrawFText(dc, label, plotLeft + 11, y - 5, 9.5, col, 0);
+            DrawFText(dc, label, plotLeft + 11, y - 5, 11, col, 0);
         }
 
         protected override void OnMouseLeave(MouseEventArgs e)
@@ -2606,7 +2793,7 @@ namespace NuLimitPy
                 double price = lo + prange * k / 4.0;
                 double y = plotTop + (hi - price) / prange * plotH;
                 dc.DrawLine(gridPen, new Point(plotLeft, y), new Point(plotLeft + plotW, y));
-                DrawFText(dc, TradeSignals.FormatPrice(price), plotLeft + plotW + 6, y - 7, 9.5, MutedCol, 0);
+                DrawFText(dc, TradeSignals.FormatPrice(price), plotLeft + plotW + 6, y - 7, 11, MutedCol, 0);
             }
 
             // vertical grid + bottom time axis
@@ -2617,7 +2804,7 @@ namespace NuLimitPy
                 double x = plotLeft + (idx - first) * step + step / 2.0;
                 dc.DrawLine(vGridPen, new Point(x, plotTop), new Point(x, plotTop + plotH));
                 DateTime dt = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddMilliseconds(_candles[idx].OpenTime).ToLocalTime();
-                DrawFText(dc, dt.ToString("HH:mm", CultureInfo.InvariantCulture), x, plotTop + plotH + 5, 9.5, MutedCol, 2);
+                DrawFText(dc, dt.ToString("HH:mm", CultureInfo.InvariantCulture), x, plotTop + plotH + 5, 11, MutedCol, 2);
             }
 
             // candles
@@ -2658,14 +2845,14 @@ namespace NuLimitPy
             double ly = plotTop + (hi - last.Close) / prange * plotH;
             dc.DrawLine(MakePen(lastUp ? UpCol : DownCol, 1, false), new Point(plotLeft, ly), new Point(plotLeft + plotW, ly));
             dc.DrawRectangle(B(lastUp ? UpCol : DownCol), null, new Rect(plotLeft + plotW + 1, ly - 8, axisW - 2, 16));
-            DrawFText(dc, TradeSignals.FormatPrice(last.Close), plotLeft + plotW + axisW / 2.0, ly - 5.5, 9.5, Color.FromRgb(8, 10, 12), 2);
+            DrawFText(dc, TradeSignals.FormatPrice(last.Close), plotLeft + plotW + axisW / 2.0, ly - 5.5, 11, Color.FromRgb(8, 10, 12), 2);
 
             // top-left OHLC readout
             string head = _symbol + " / " + _tf + "   O " + TradeSignals.FormatPrice(last.Open)
                 + "  H " + TradeSignals.FormatPrice(last.High)
                 + "  L " + TradeSignals.FormatPrice(last.Low)
                 + "  C " + TradeSignals.FormatPrice(last.Close);
-            DrawFText(dc, head, 8, 6, 10.5, SubtleCol, 0);
+            DrawFText(dc, head, 8, 6, 12, SubtleCol, 0);
 
             // crosshair with hovered candle details
             if (_hover >= first && _hover < n)
@@ -2683,9 +2870,121 @@ namespace NuLimitPy
                     + "  L " + TradeSignals.FormatPrice(hc.Low)
                     + "  C " + TradeSignals.FormatPrice(hc.Close)
                     + "  Vol " + hc.Volume.ToString("N1", CultureInfo.InvariantCulture);
-                DrawFText(dc, ohlc, 8, 6, 10.5, Colors.White, 0);
+                DrawFText(dc, ohlc, 8, 6, 12, Colors.White, 0);
             }
         }
+    }
+
+
+    // Tactical crash-history statistics (display-only analysis, no prediction).
+    internal static class CrashMath
+    {
+        [DllImport("kernel32.dll", SetLastError = false)]
+        internal static extern bool Beep(uint dwFreq, uint dwDuration);
+
+        public static void BeepNotify()
+        {
+            try
+            {
+                Beep(880, 120);
+                Beep(1175, 180);
+            }
+            catch
+            {
+            }
+        }
+
+        public static List<double> Normalize(IEnumerable<double> xs)
+        {
+            List<double> v = new List<double>();
+            foreach (double d in xs)
+            {
+                if (!double.IsNaN(d) && !double.IsInfinity(d) && d >= 1.0 && d <= 100000.0) v.Add(d);
+            }
+            return v;
+        }
+
+        public static double EmaOf(List<double> xs, double alpha)
+        {
+            if (xs.Count == 0) return 0;
+            double e = xs[0];
+            for (int i = 1; i < xs.Count; i++) e = xs[i] * alpha + e * (1.0 - alpha);
+            return e;
+        }
+
+        public static double MedianOf(List<double> xs)
+        {
+            if (xs.Count == 0) return 0;
+            List<double> s = new List<double>(xs);
+            s.Sort();
+            int mid = s.Count / 2;
+            return s.Count % 2 == 1 ? s[mid] : (s[mid - 1] + s[mid]) / 2.0;
+        }
+
+        public static double MeanOf(List<double> xs)
+        {
+            if (xs.Count == 0) return 0;
+            double s = 0;
+            for (int i = 0; i < xs.Count; i++) s += xs[i];
+            return s / xs.Count;
+        }
+
+        public static Dictionary<string, object> Stats(List<double> raw)
+        {
+            List<double> xs = Normalize(raw);
+            Dictionary<string, object> d = new Dictionary<string, object>();
+            int take = Math.Min(10, xs.Count);
+            List<double> last10 = xs.GetRange(xs.Count - take, take);
+            int streak = 0;
+            for (int i = xs.Count - 1; i >= 0 && xs[i] < 2.0; i--) streak++;
+            int below2 = 0;
+            for (int i = 0; i < xs.Count; i++) if (xs[i] < 2.0) below2++;
+            d["count"] = (double)xs.Count;
+            d["last"] = xs.Count > 0 ? xs[xs.Count - 1] : 0.0;
+            d["max"] = xs.Count > 0 ? xs.Max() : 0.0;
+            d["ema_a25"] = Math.Round(EmaOf(xs, 0.25), 3);
+            d["median10"] = Math.Round(MedianOf(last10), 3);
+            d["mean10"] = Math.Round(MeanOf(last10), 3);
+            d["streak_below_2x"] = (double)streak;
+            d["pct_below_2x"] = xs.Count > 0 ? Math.Round(below2 * 100.0 / xs.Count, 1) : 0.0;
+            return d;
+        }
+
+        public static Dictionary<string, object> Estimate(List<double> raw)
+        {
+            List<double> xs = Normalize(raw);
+            Dictionary<string, object> d = new Dictionary<string, object>();
+            if (xs.Count < 3)
+            {
+                d["next"] = 0.0;
+                d["safe"] = 0.0;
+                d["rounds"] = (double)xs.Count;
+                d["note"] = "need at least 3 rounds of history";
+                return d;
+            }
+            int take = Math.Min(10, xs.Count);
+            List<double> last10 = xs.GetRange(xs.Count - take, take);
+            double ema = EmaOf(xs, 0.25);
+            double med = MedianOf(last10);
+            double mean = MeanOf(last10);
+            double next = 0.45 * ema + 0.35 * med + 0.20 * mean;
+            d["next"] = Math.Round(next, 2);
+            d["safe"] = Math.Round(next * 0.95, 2);
+            d["rounds"] = (double)xs.Count;
+            d["ema_a25"] = Math.Round(ema, 3);
+            d["median10"] = Math.Round(med, 3);
+            d["mean10"] = Math.Round(mean, 3);
+            d["note"] = "Display-only estimate from past rounds. Crash games are RNG - not a prediction.";
+            return d;
+        }
+    }
+
+    internal sealed class Ticker24
+    {
+        public string Symbol = "";
+        public double LastPrice;
+        public double ChangePct;
+        public double QuoteVolume;
     }
 
     // =========================================================================
@@ -2843,15 +3142,577 @@ namespace NuLimitPy
             _stdlibRoot.Visibility = Visibility.Collapsed;
             _tradeRoot = BuildTradingSection();
             _tradeRoot.Visibility = Visibility.Collapsed;
+            _crashRoot = BuildCrashSection();
+            _crashRoot.Visibility = Visibility.Collapsed;
 
             bodySwitch.Children.Add(_studioRoot);
             bodySwitch.Children.Add(_stdlibRoot);
             bodySwitch.Children.Add(_tradeRoot);
+            bodySwitch.Children.Add(_crashRoot);
             SwitchSection(_activeSection);
             root.Children.Add(bodySwitch);
 
             outerFrame.Child = root;
             return outerFrame;
+        }
+
+        // ---------------------------------------------------------------------
+        // Nova AI copilot, Crash Analyzer section, studio guide strip, Moon radar
+        // ---------------------------------------------------------------------
+        private Button _navCrashBtn;
+        private Grid _crashRoot;
+        internal NuLimitCopilotWindow _copilot;
+        private Button _copilotBtn;
+        private string _crashSite = "nasabetorg.com";
+        private TextBlock _crashSiteText;
+        private TextBox _crashPasteBox;
+        private TextBlock _crashNextVal;
+        private TextBlock _crashSafeVal;
+        private TextBlock _crashRoundsVal;
+        private TextBlock _crashDetailText;
+        private TextBlock _crashStatusText;
+        private string _moonSummary = "";
+        private Button _moonBtn;
+
+        private UIElement BuildStudioGuideRow()
+        {
+            Border card = new Border
+            {
+                Background = BrushOf(Color.FromArgb(26, 56, 189, 248)),
+                BorderBrush = BrushOf(Color.FromArgb(90, 56, 189, 248)),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(9),
+                Padding = new Thickness(12, 7, 12, 7),
+                Margin = new Thickness(0, 0, 0, 10)
+            };
+            WrapPanel wp = new WrapPanel();
+            string[] steps = new string[]
+            {
+                "\u0642\u062F\u0645 1: \u06CC\u06A9 \u067E\u0631\u06CC\u0633\u062A \u0627\u0646\u062A\u062E\u0627\u0628 \u06A9\u0646 \u06CC\u0627 \u062F\u0631 \u0648\u06CC\u0631\u0627\u06CC\u0634\u06AF\u0631 \u0627\u0633\u06A9\u0631\u06CC\u067E\u062A \u0628\u0646\u0648\u06CC\u0633 (\u062A\u0632\u0631\u06CC\u0642 \u06A9\u0646)",
+                "\u0642\u062F\u0645 2: \u062F\u06A9\u0645\u0647 \u0627\u062C\u0631\u0627 \u0648 \u0622\u0646\u0627\u0644\u06CC\u0632 \u062A\u0631\u06CC\u0633 \u0631\u0627 \u0628\u0632\u0646 (Ctrl+Enter)",
+                "\u0642\u062F\u0645 3: \u0631\u0648\u06CC \u0647\u0631 \u0645\u0631\u062D\u0644\u0647 \u062F\u0631 \u0622\u0628\u0634\u0627\u0631 \u06A9\u0644\u06CC\u06A9 \u06A9\u0646 \u062A\u0627 \u062A\u0644\u0647\u200C\u0645\u062A\u0631\u06CC \u062F\u06CC\u062F\u0647 \u0628\u0627\u0634\u06CC"
+            };
+            for (int i = 0; i < steps.Length; i++)
+            {
+                if (i > 0)
+                {
+                    wp.Children.Add(new TextBlock { Text = "  \u2192  ", FontFamily = new FontFamily("Consolas"), FontSize = 12.5, Foreground = BrushOf(ColSky), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) });
+                }
+                Border chip = new Border
+                {
+                    Background = BrushOf(ColCard),
+                    BorderBrush = BrushOf(ColBorder),
+                    BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(6),
+                    Padding = new Thickness(9, 4, 9, 4)
+                };
+                chip.Child = new TextBlock { Text = steps[i], FontFamily = new FontFamily("Segoe UI"), FontSize = 13, Foreground = BrushOf(Color.FromRgb(200, 208, 222)) };
+                wp.Children.Add(chip);
+            }
+            card.Child = wp;
+            return card;
+        }
+
+        private Button BuildCopilotHeaderButton()
+        {
+            Button b = new Button
+            {
+                Template = BuildFlatButtonTemplate(12),
+                Content = "Nova AI",
+                Cursor = Cursors.Hand,
+                Background = BrushOf(Color.FromArgb(60, 167, 139, 250)),
+                BorderBrush = BrushOf(Color.FromRgb(167, 139, 250)),
+                BorderThickness = new Thickness(1),
+                Padding = new Thickness(10, 4, 10, 4),
+                Margin = new Thickness(0, 0, 8, 0),
+                FontFamily = new FontFamily("Consolas"),
+                FontSize = 12.5,
+                FontWeight = FontWeights.Bold,
+                Foreground = BrushOf(Colors.White)
+            };
+            b.Click += delegate { OpenCopilot(); };
+            _copilotBtn = b;
+            return b;
+        }
+
+        internal void OpenCopilot()
+        {
+            try
+            {
+                if (_copilot == null)
+                {
+                    _copilot = new NuLimitCopilotWindow(this, _workspaceRoot);
+                }
+                if (!_copilot.IsVisible)
+                {
+                    _copilot.Left = Left + ActualWidth - 380;
+                    _copilot.Top = Top + 120;
+                    _copilot.Show();
+                }
+                _copilot.Activate();
+            }
+            catch
+            {
+            }
+        }
+
+        internal RadarItem TopRadarSignal()
+        {
+            for (int i = 0; i < _radarOrdered.Count; i++)
+            {
+                if (_radarOrdered[i].Side != "WAIT" && _radarOrdered[i].Error == null) return _radarOrdered[i];
+            }
+            return null;
+        }
+
+        internal string CopilotSnapshot()
+        {
+            StringBuilder sb = new StringBuilder();
+            sb.Append("pair=").Append(_selSymbol).Append("/").Append(_selTf);
+            if (_selRadar != null && _selRadar.Error == null)
+            {
+                sb.Append(" | price=").Append(TradeSignals.FormatPrice(_selRadar.Price))
+                  .Append(" | side=").Append(_selRadar.Side).Append(" conf=").Append(_selRadar.Confidence).Append("%");
+            }
+            RadarItem top = TopRadarSignal();
+            if (top != null)
+            {
+                sb.Append(" | top=").Append(top.Symbol).Append(" ").Append(top.Side).Append(" ").Append(top.Confidence).Append("%");
+            }
+            sb.Append(" | endpoint=").Append(MarketClient.LastEndpoint);
+            return sb.ToString();
+        }
+
+        internal string CopilotAnswer(string question)
+        {
+            string q = (question ?? "").Trim().ToLowerInvariant();
+            RadarItem top = TopRadarSignal();
+
+            if (q.Length == 0) return "\u0686\u06CC\u0632\u06CC \u0628\u0646\u0648\u06CC\u0633 \u062A\u0627 \u06A9\u0645\u06A9\u062A \u06A9\u0646\u0645.";
+            if (q.Contains("\u0633\u0644\u0627\u0645") || q.Contains("hi") || q.Contains("hello") || q.Contains("\u0633\u0644\u0627\u0645"))
+            {
+                return "\u0633\u0644\u0627\u0645! \u0645\u0646 Nova \u0647\u0633\u062A\u0645\u060C \u062F\u0633\u062A\u06CC\u0627\u0631 \u062A\u0627\u06A9\u062A\u06CC\u06A9\u06CC NuLimitPy. \u062D\u0648\u0627\u0633\u0645 \u0628\u0647 \u0631\u0627\u062F\u0627\u0631 \u062A\u0631\u06CC\u062F\u060C \u0686\u0627\u0631\u062A \u0648 \u062A\u062D\u0644\u06CC\u0644 \u06A9\u0631\u0634 \u0647\u0633\u062A. \u0628\u067E\u0631\u0633: \u0633\u06CC\u06AF\u0646\u0627\u0644\u060C \u0642\u06CC\u0645\u062A\u060C \u0648\u0636\u0639\u06CC\u062A\u060C \u0631\u0627\u0647\u0646\u0645\u0627\u060C \u06A9\u0631\u0634";
+            }
+            if (q.Contains("signal") || q.Contains("\u0633\u06CC\u06AF\u0646\u0627\u0644") || q.Contains("buy") || q.Contains("sell") || q.Contains("\u062E\u0631\u06CC\u062F") || q.Contains("\u0641\u0631\u0648\u0634"))
+            {
+                if (top == null) return "\u0647\u0646\u0648\u0632 \u0631\u0627\u062F\u0627\u0631 \u0633\u06A9\u0627\u0646 \u0646\u0634\u062F\u0647. \u0628\u0631\u0648 \u0628\u0647 \u062A\u0628 \u062A\u0631\u0645\u06CC\u0646\u0627\u0644 \u062A\u0631\u06CC\u062F \u0648 \u062F\u06A9\u0645\u0647 RESCAN \u0631\u0627 \u0628\u0632\u0646\u060C \u0628\u0639\u062F \u062F\u0648\u0628\u0627\u0631\u0647 \u0627\u0632\u0645 \u0628\u067E\u0631\u0633.";
+                return "\u0628\u0647\u062A\u0631\u06CC\u0646 \u0633\u06CC\u06AF\u0646\u0627\u0644 \u0631\u0627\u062F\u0627\u0631: " + top.Symbol + " \u2014 " + (top.Side == "LONG" ? "\u062E\u0631\u06CC\u062F (LONG)" : "\u0641\u0631\u0648\u0634 (SHORT)")
+                    + " \u0628\u0627 \u0627\u0639\u062A\u0645\u0627\u062F " + top.Confidence + "%"
+                    + " | \u0648\u0631\u0648\u062F: " + TradeSignals.FormatPrice(top.Entry)
+                    + " | \u062D\u062F \u0636\u0631\u0631: " + TradeSignals.FormatPrice(top.Stop)
+                    + " | TP1: " + TradeSignals.FormatPrice(top.Take1)
+                    + " | \u0644\u0648\u0631\u06CC\u062C: " + top.Leverage
+                    + " | \u062A\u0648\u0627\u0641\u0642 " + top.Agreement + "/4 \u062A\u0627\u06CC\u0645\u200C\u0641\u0631\u06CC\u0645. \u0628\u0639\u062F \u0627\u0632 TP1 \u062D\u062F \u0636\u0631\u0631 \u0631\u0627 \u0628\u0647 \u0642\u06CC\u0645\u062A \u0648\u0631\u0648\u062F \u0628\u06CC\u0627\u0648\u0631.";
+            }
+            if (q.Contains("price") || q.Contains("\u0642\u06CC\u0645\u062A") || q.Contains("\u0686\u0646\u062F\u0647") || q.Contains("\u0686\u0646\u062F"))
+            {
+                if (_selRadar == null || _selRadar.Error != null) return "\u0642\u06CC\u0645\u062A \u0644\u0627\u06CC\u0648 \u0646\u062F\u0627\u0631\u0645. \u0641\u06CC\u062F \u0628\u0627\u0632\u0627\u0631 \u0631\u0627 \u0686\u06A9 \u06A9\u0646 (\u0627\u06CC\u0646\u062A\u0631\u0646\u062A/VPN).";
+                return "\u0642\u06CC\u0645\u062A \u0644\u0627\u06CC\u0648 " + _selSymbol + ": " + TradeSignals.FormatPrice(_selRadar.Price)
+                    + " | \u062A\u063A\u06CC\u06CC\u0631 24\u0633: " + _selRadar.Change24h.ToString("F2", CultureInfo.InvariantCulture) + "%"
+                    + " | \u0627\u0639\u062A\u0645\u0627\u062F \u0633\u06CC\u06AF\u0646\u0627\u0644: " + _selRadar.Confidence + "%";
+            }
+            if (q.Contains("status") || q.Contains("\u0648\u0636\u0639\u06CC\u062A"))
+            {
+                int l = 0; int s = 0; int w = 0;
+                for (int i = 0; i < _radarOrdered.Count; i++)
+                {
+                    if (_radarOrdered[i].Side == "LONG") l++;
+                    else if (_radarOrdered[i].Side == "SHORT") s++;
+                    else w++;
+                }
+                return "\u0648\u0636\u0639\u06CC\u062A \u0631\u0627\u062F\u0627\u0631: " + l + " LONG / " + s + " SHORT / " + w + " WAIT \u0627\u0632 " + _radarOrdered.Count + " \u0646\u0645\u0627\u062F"
+                    + " | \u0645\u0646\u0628\u0639 \u062F\u0627\u062F\u0627: " + MarketClient.LastEndpoint
+                    + " | \u062C\u0641\u062A \u0627\u0646\u062A\u062E\u0627\u0628\u06CC: " + _selSymbol + "/" + _selTf;
+            }
+            if (q.Contains("moon") || q.Contains("rising") || q.Contains("\u0631\u0634\u062F") || q.Contains("\u06A9\u0648\u06CC\u0646 \u062C\u062F\u06CC\u062F") || q.Contains("\u0627\u0631\u0632 \u062C\u062F\u06CC\u062F"))
+            {
+                if (_moonSummary.Length == 0) return "\u0627\u0644\u0627\u0646 \u062F\u06CC\u062A\u0627\u06CC \u0631\u0634\u062F \u0646\u062F\u0627\u0631\u0645. \u062F\u06A9\u0645\u0647 RISING \u0631\u0627 \u062F\u0631 \u062A\u0631\u0645\u06CC\u0646\u0627\u0644 \u062A\u0631\u06CC\u062F \u0628\u0632\u0646 \u062A\u0627 \u067E\u0631\u0634\u062A\u0628\u0646\u062F\u0647\u0627\u06CC 24 \u0633\u0627\u0639\u062A\u0647 \u0631\u0627 \u0628\u06AF\u06CC\u0631\u0645. \u0648\u0644\u06CC \u062F\u0642\u06CC\u0642 \u0628\u062F\u0627\u0646: \u0647\u06CC\u0686\u06A9\u0633 \u0646\u0645\u06CC\u200C\u062A\u0648\u0627\u0646\u062F \u0642\u0648\u0644 \u062F\u0647\u062F \u06CC\u06A9 \u0627\u0631\u0632 \u062F\u0631 \u06CC\u06A9 \u0645\u0627\u0647 10 \u0628\u0631\u0627\u0628\u0631 \u0645\u06CC\u200C\u0634\u0648\u062F \u2014 \u0627\u06CC\u0646 \u0647\u0645\u0647 \u0627\u0633\u067E\u06A9\u0648\u0644\u0627\u0633\u06CC\u0648 \u062E\u0637\u0631\u0646\u0627\u06A9 \u0627\u0633\u062A.";
+                return "\u062F\u06CC\u062A\u0627\u06CC \u0631\u0634\u062F 24 \u0633\u0627\u0639\u062A\u0647: " + _moonSummary + " \u2014 \u0645\u0648\u0645\u0646\u062A\u0648\u0645 \u0628\u0627\u0644\u0627 \u0646\u0634\u0627\u0646 \u0627\u0632 \u067E\u0645\u067E \u0627\u0633\u062A \u0646\u0647 \u062A\u0636\u0645\u06CC\u0646 \u0622\u06CC\u0646\u062F\u0647. \u0647\u0645\u06CC\u0634\u0647 \u062D\u062C\u0645 \u06A9\u0648\u0686\u06A9 \u0628\u0627 \u0627\u0633\u062A\u0627\u067E\u200C\u0644\u0627\u0633 \u0628\u0632\u0646.";
+            }
+            if (q.Contains("crash") || q.Contains("\u06A9\u0631\u0634") || q.Contains("\u0627\u0646\u0641\u062C\u0627\u0631") || q.Contains("bet") || q.Contains("\u0634\u0631\u0637"))
+            {
+                return "\u0628\u0627\u0632\u06CC\u200C\u0647\u0627\u06CC \u06A9\u0631\u0634 (\u0627\u0646\u0641\u062C\u0627\u0631) \u0628\u0627 RNG \u0642\u0627\u0628\u0644\u200C\u0627\u062B\u0628\u0627\u062A \u06A9\u0627\u0631 \u0645\u06CC\u200C\u06A9\u0646\u0646\u062F \u2014 \u0636\u0631\u0628\u062A\u0647\u200C\u0647\u0627\u06CC \u0642\u0628\u0644\u06CC \u062F\u0631\u0628\u0627\u0631\u0647 \u062F\u0648\u0631 \u0628\u0639\u062F\u06CC \u0647\u06CC\u0686 \u0627\u0637\u0644\u0627\u0639\u0627\u062A\u06CC \u0646\u0645\u06CC\u200C\u062F\u0647\u0646\u062F. \u062A\u0628 \u062A\u062D\u0644\u06CC\u0644\u06AF\u0631 \u06A9\u0631\u0634 \u0645\u0627 \u0641\u0642\u0637 \u0622\u0645\u0627\u0631 EMA/\u0645\u06CC\u0627\u0646\u0647/\u0645\u06CC\u0627\u0646\u06AF\u06CC\u0646 \u062F\u0648\u0631\u0647\u0627\u06CC \u06AF\u0630\u0634\u062A\u0647 \u0631\u0627 Display-Only \u0646\u0634\u0627\u0646 \u0645\u06CC\u200C\u062F\u0647\u062F. \u0628\u0627 \u067E\u0648\u0644\u06CC \u06A9\u0647 \u0627\u0632 \u062F\u0633\u062A \u062F\u0627\u062F\u0646\u0634 \u0645\u06CC\u200C\u062E\u0648\u0631\u06CC \u0628\u0627\u0632\u06CC \u0646\u06A9\u0646.";
+            }
+            if (q.Contains("risk") || q.Contains("\u0631\u06CC\u0633\u06A9") || q.Contains("\u0644\u0648\u0631\u06CC\u062C") || q.Contains("volume") || q.Contains("\u062D\u062C\u0645"))
+            {
+                return "\u0642\u0627\u0646\u0648\u0646 \u0645\u0646 \u0627\u06CC\u0646\u0647: \u062F\u0631 \u0647\u0631 \u0645\u0639\u0627\u0645\u0644\u0647 \u0628\u06CC\u0634\u062A\u0631 \u0627\u0632 2% \u0628\u0627\u0644\u0627\u0646\u0633 \u0631\u06CC\u0633\u06A9 \u0646\u06A9\u0646. \u0645\u0627\u0634\u06CC\u0646\u200C\u062D\u0633\u0627\u0628 \u062F\u0631 \u062A\u0631\u0645\u06CC\u0646\u0627\u0644 \u062A\u0631\u06CC\u062F (\u067E\u0627\u06CC\u06CC\u0646 \u0633\u062A\u0648\u0646 \u0631\u0627\u0633\u062A) \u062D\u062C\u0645 \u067E\u0648\u0632\u06CC\u0634\u0646\u060C \u0645\u0627\u0631\u062C\u0646 \u0648 \u0645\u0627\u06CC\u0639\u200C\u0633\u0627\u0632\u06CC \u0631\u0627 \u0628\u0631\u0627\u062A \u062D\u0633\u0627\u0628 \u0645\u06CC\u200C\u06A9\u0646\u062F. \u0644\u0648\u0631\u06CC\u062C \u0628\u0627\u0644\u0627 = \u0645\u0631\u06AF \u0633\u0631\u06CC\u0639\u062A\u0631.";
+            }
+            if (q.Contains("help") || q.Contains("\u0631\u0627\u0647\u0646\u0645\u0627") || q.Contains("\u06A9\u0645\u06A9") || q.Contains("how"))
+            {
+                return "\u0631\u0627\u0647\u0646\u0645\u0627: 1) \u062A\u0628 \u062A\u0631\u0645\u06CC\u0646\u0627\u0644 \u062A\u0631\u06CC\u062F: \u0631\u0627\u062F\u0627\u0631 14 \u0646\u0645\u0627\u062F\u060C \u0686\u0627\u0631\u062A \u0644\u0627\u06CC\u0648\u060C \u0633\u06CC\u06AF\u0646\u0627\u0644 LONG/SHORT \u0628\u0627 \u062D\u062F \u0636\u0631\u0631 \u0648 TP. 2) \u062A\u0628 \u0627\u0633\u062A\u0648\u062F\u06CC\u0648: \u0627\u0633\u06A9\u0631\u06CC\u067E\u062A \u0628\u0646\u0648\u06CC\u0633 \u0648 Ctrl+Enter \u0628\u0632\u0646. 3) \u062A\u0628 \u062F\u0633\u062A\u0648\u0631\u0627\u062A \u0645\u0648\u062A\u0648\u0631: \u0644\u06CC\u0633\u062A \u0641\u0631\u0645\u0627\u0646\u0647\u0627 \u0645\u0627\u0646\u0646\u062F procs() \u0648 prices() \u0648 crash_estimate(). 4) \u062A\u0628 \u062A\u062D\u0644\u06CC\u0644\u06AF\u0631 \u06A9\u0631\u0634: \u0627\u0633\u06A9\u0631\u06CC\u067E\u062A \u062A\u0632\u0631\u06CC\u0642 \u0628\u0631\u0627\u06CC \u0646\u0645\u0627\u06CC\u0634 \u0622\u0645\u0627\u0631 \u062F\u0648\u0631\u0647\u0627.";
+            }
+            if (q.Contains("\u0645\u0645\u0646\u0648\u0646") || q.Contains("thanks") || q.Contains("ty"))
+            {
+                return "\u0642\u062F\u0631\u062A \u062F\u0627\u0631\u0645! \u0647\u0645\u06CC\u0634\u0647 \u062F\u0648\u0631\u0645 \u2014 \u0647\u0631 \u0644\u062D\u0638\u0647 \u0686\u0634\u0645\u0645 \u0628\u0647 \u0631\u0627\u062F\u0627\u0631 \u0648 \u0641\u06CC\u062F \u0628\u0627\u0632\u0627\u0631 \u0627\u0633\u062A.";
+            }
+            return "\u0645\u0648\u0636\u0648\u0639 \u0631\u0627 \u0646\u0641\u0647\u0645\u06CC\u062F\u0645 \u0648\u0644\u06CC \u0645\u06CC\u200C\u062A\u0648\u0627\u0646\u0645 \u062F\u0631 \u0627\u06CC\u0646\u200C\u0647\u0627 \u06A9\u0645\u06A9\u062A \u06A9\u0646\u0645: \u00AB\u0633\u06CC\u06AF\u0646\u0627\u0644\u00BB\u060C \u00AB\u0642\u06CC\u0645\u062A\u00BB\u060C \u00AB\u0648\u0636\u0639\u06CC\u062A\u00BB\u060C \u00AB\u0631\u0627\u0647\u0646\u0645\u0627\u00BB\u060C \u00AB\u06A9\u0631\u0634\u00BB\u060C \u00AB\u0631\u06CC\u0633\u06A9\u00BB\u060C \u00AB\u0631\u0634\u062F\u00BB. \u062F\u0631 \u062A\u0628 \u062A\u0631\u0645\u06CC\u0646\u0627\u0644 \u062A\u0631\u06CC\u062F \u062F\u06A9\u0645\u0647 RESCAN \u0647\u0645 \u062F\u0627\u062F\u0647\u200C\u0647\u0627 \u0631\u0627 \u062A\u0627\u0632\u0647 \u0645\u06CC\u200C\u06A9\u0646\u062F.";
+        }
+
+        private Grid BuildCrashSection()
+        {
+            Grid root = new Grid();
+            root.Background = BrushOf(ColBg);
+            root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+
+            ScrollViewer sv = new ScrollViewer();
+            sv.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
+            sv.Margin = new Thickness(12);
+            StackPanel sp = new StackPanel();
+
+            sp.Children.Add(new TextBlock
+            {
+                Text = "CRASH ANALYZER - DISPLAY-ONLY STATS OVERLAY (READ-ONLY)",
+                FontFamily = new FontFamily("Consolas"),
+                FontSize = 14,
+                FontWeight = FontWeights.Bold,
+                Foreground = BrushOf(ColSky)
+            });
+
+            sp.Children.Add(MkCrashNote("\u0647\u0634\u062F\u0627\u0631 \u0635\u0627\u062F\u0642\u0627\u0646\u0647: \u0628\u0627\u0632\u06CC\u200C\u0647\u0627\u06CC \u06A9\u0631\u0634 \u0628\u0627 RNG \u0642\u0627\u0628\u0644\u200C\u0627\u062B\u0628\u0627\u062A \u06A9\u0627\u0631 \u0645\u06CC\u200C\u06A9\u0646\u0646\u062F \u2014 \u0647\u06CC\u0686 \u0627\u0628\u0632\u0627\u0631\u06CC \u0646\u0645\u06CC\u200C\u062A\u0648\u0627\u0646\u062F \u0636\u0631\u06CC\u0628 \u062F\u0648\u0631 \u0628\u0639\u062F\u06CC \u0631\u0627 \u067E\u06CC\u0634\u200C\u0628\u06CC\u0646\u06CC \u06A9\u0646\u062F. \u0627\u06CC\u0646 \u0627\u0628\u0632\u0627\u0631 \u0641\u0642\u0637 \u0622\u0645\u0627\u0631 \u062F\u0648\u0631\u0647\u0627\u06CC \u06AF\u0630\u0634\u062A\u0647 (EMA + \u0645\u06CC\u0627\u0646\u0647 + \u0645\u06CC\u0627\u0646\u06AF\u06CC\u0646) \u0631\u0627 \u0645\u0633\u0627\u0644\u0647\u200C\u0648\u0627\u0631 \u0646\u0634\u0627\u0646 \u0645\u06CC\u200C\u062F\u0647\u062F \u0648 \u0647\u06CC\u0686 \u0627\u06CC\u0646\u062A\u0631\u0627\u06A9\u0634\u06CC \u0628\u0627 \u0633\u0627\u06CC\u062A \u0646\u062F\u0627\u0631\u062F (Read-Only).", ColTradeWarn));
+
+            // Target site row
+            Border siteCard = CreateCardBorder();
+            siteCard.Margin = new Thickness(0, 10, 0, 0);
+            siteCard.Padding = new Thickness(12);
+            StackPanel siteSp = new StackPanel();
+            siteSp.Children.Add(new TextBlock
+            {
+                Text = "STEP 1 - TARGET SITE (\u0633\u0627\u06CC\u062A \u0645\u0642\u0635\u062F \u0631\u0627 \u0627\u0646\u062A\u062E\u0627\u0628 \u06A9\u0646):",
+                FontFamily = new FontFamily("Consolas"),
+                FontSize = 13,
+                FontWeight = FontWeights.Bold,
+                Foreground = BrushOf(ColPrimary)
+            });
+            StackPanel siteRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
+            siteRow.Children.Add(MkCrashSiteBtn("nasabetorg.com"));
+            siteRow.Children.Add(MkCrashSiteBtn("betlahze.com"));
+            siteRow.Children.Add(MkCrashSiteBtn("aliencdn.com"));
+            siteSp.Children.Add(siteRow);
+            _crashSiteText = new TextBlock
+            {
+                Text = "selected: nasabetorg.com",
+                FontFamily = new FontFamily("Consolas"),
+                FontSize = 12.5,
+                Foreground = BrushOf(Color.FromRgb(125, 211, 252)),
+                Margin = new Thickness(0, 8, 0, 0)
+            };
+            siteSp.Children.Add(_crashSiteText);
+            siteCard.Child = siteSp;
+            sp.Children.Add(siteCard);
+
+            // Inject row
+            Border injectCard = CreateCardBorder();
+            injectCard.Margin = new Thickness(0, 10, 0, 0);
+            injectCard.Padding = new Thickness(12);
+            StackPanel injectSp = new StackPanel();
+            injectSp.Children.Add(new TextBlock
+            {
+                Text = "STEP 2 - INJECT (\u062A\u0632\u0631\u06CC\u0642):",
+                FontFamily = new FontFamily("Consolas"),
+                FontSize = 13,
+                FontWeight = FontWeights.Bold,
+                Foreground = BrushOf(ColPrimary)
+            });
+            injectSp.Children.Add(MkCrashNote("1) \u0633\u0627\u06CC\u062A \u0631\u0627 \u062F\u0631 \u0645\u0631\u0648\u0631\u06AF\u0631 \u0628\u0627\u0632 \u06A9\u0646   2) \u06A9\u0644\u06CC\u062F F12 \u0631\u0627 \u0628\u0632\u0646 (\u06A9\u0646\u0633\u0648\u0644)   3) \u062F\u06A9\u0645\u0647 COPY INJECT SCRIPT \u0631\u0627 \u0628\u0632\u0646   4) \u062F\u0631 \u06A9\u0646\u0633\u0648\u0644 Paste \u06A9\u0646 \u0648 Enter \u0628\u0632\u0646   5) \u067E\u0646\u0644 \u0634\u0646\u0627\u0648\u0631 \u0622\u0645\u0627\u0631 \u062F\u0631 \u0628\u0627\u0644\u0627\u06CC \u0635\u0641\u062D\u0647 \u0628\u0627\u0632\u06CC \u0638\u0627\u0647\u0631 \u0645\u06CC\u200C\u0634\u0648\u062F.", ColMuted));
+            Button copyBtn = new Button
+            {
+                Template = BuildFlatButtonTemplate(7),
+                Content = "COPY INJECT SCRIPT",
+                Cursor = Cursors.Hand,
+                Background = BrushOf(Color.FromArgb(56, 56, 189, 248)),
+                BorderBrush = BrushOf(ColSky),
+                BorderThickness = new Thickness(1),
+                Padding = new Thickness(14, 7, 14, 7),
+                Margin = new Thickness(0, 9, 0, 0),
+                FontFamily = new FontFamily("Consolas"),
+                FontSize = 13.5,
+                FontWeight = FontWeights.Bold,
+                Foreground = BrushOf(Color.FromRgb(125, 211, 252))
+            };
+            copyBtn.Click += delegate { CopyCrashScript(); };
+            injectSp.Children.Add(copyBtn);
+            _crashStatusText = new TextBlock
+            {
+                Text = "",
+                FontFamily = new FontFamily("Consolas"),
+                FontSize = 12.5,
+                Foreground = BrushOf(ColTradeUp),
+                Margin = new Thickness(0, 7, 0, 0)
+            };
+            injectSp.Children.Add(_crashStatusText);
+            injectCard.Child = injectSp;
+            sp.Children.Add(injectCard);
+
+            // Manual analyze row
+            Border pasteCard = CreateCardBorder();
+            pasteCard.Margin = new Thickness(0, 10, 0, 0);
+            pasteCard.Padding = new Thickness(12);
+            Grid pasteGrid = new Grid();
+            pasteGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            pasteGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(14) });
+            pasteGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(300) });
+            StackPanel pasteLeft = new StackPanel();
+            pasteLeft.Children.Add(new TextBlock
+            {
+                Text = "STEP 3 - MANUAL ANALYZE (\u0627\u0635\u062A\u0647 \u0636\u0631\u06CC\u0628\u062A\u0647\u200C\u0647\u0627 \u0631\u0627 \u067E\u06CC\u0633\u062A \u06A9\u0646 - \u0642\u062F\u06CC\u0645\u06CC \u0628\u0647 \u062C\u062F\u06CC\u062F):",
+                FontFamily = new FontFamily("Consolas"),
+                FontSize = 13,
+                FontWeight = FontWeights.Bold,
+                Foreground = BrushOf(ColPrimary)
+            });
+            _crashPasteBox = new TextBox
+            {
+                Text = "1.42 3.10 1.08 2.37 1.56 5.21 1.09 1.87 1.23 4.05",
+                Height = 110,
+                Margin = new Thickness(0, 8, 0, 0),
+                Background = BrushOf(ColSubtle),
+                Foreground = BrushOf(Colors.White),
+                BorderBrush = BrushOf(ColBorder),
+                BorderThickness = new Thickness(1),
+                CaretBrush = BrushOf(Colors.White),
+                SelectionBrush = BrushOf(ColSky),
+                Padding = new Thickness(6, 5, 6, 5),
+                FontFamily = new FontFamily("Consolas"),
+                FontSize = 13.5,
+                TextWrapping = TextWrapping.Wrap,
+                AcceptsReturn = true
+            };
+            pasteLeft.Children.Add(_crashPasteBox);
+            Button analyzeBtn = new Button
+            {
+                Template = BuildFlatButtonTemplate(7),
+                Content = "ANALYZE PASTED ROUNDS",
+                Cursor = Cursors.Hand,
+                Background = BrushOf(Color.FromArgb(56, 52, 211, 153)),
+                BorderBrush = BrushOf(ColEmerald),
+                BorderThickness = new Thickness(1),
+                Padding = new Thickness(14, 7, 14, 7),
+                Margin = new Thickness(0, 8, 0, 0),
+                FontFamily = new FontFamily("Consolas"),
+                FontSize = 13.5,
+                FontWeight = FontWeights.Bold,
+                Foreground = BrushOf(Colors.White)
+            };
+            analyzeBtn.Click += delegate { AnalyzeCrashPaste(); };
+            pasteLeft.Children.Add(analyzeBtn);
+            Grid.SetColumn(pasteLeft, 0);
+            pasteGrid.Children.Add(pasteLeft);
+
+            Border resultBox = new Border
+            {
+                Background = BrushOf(Color.FromArgb(30, 56, 189, 248)),
+                CornerRadius = new CornerRadius(9),
+                BorderBrush = BrushOf(Color.FromArgb(90, 56, 189, 248)),
+                BorderThickness = new Thickness(1),
+                Padding = new Thickness(12)
+            };
+            StackPanel resSp = new StackPanel();
+            resSp.Children.Add(MkCrashResRow("NEXT (weighted):", out _crashNextVal, Colors.White));
+            resSp.Children.Add(MkCrashResRow("SAFE (5% margin):", out _crashSafeVal, ColTradeUp));
+            resSp.Children.Add(MkCrashResRow("ROUNDS:", out _crashRoundsVal, ColPrimary));
+            _crashDetailText = new TextBlock
+            {
+                Text = "waiting for data...",
+                FontFamily = new FontFamily("Consolas"),
+                FontSize = 12,
+                Foreground = BrushOf(ColMuted),
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 8, 0, 0)
+            };
+            resSp.Children.Add(_crashDetailText);
+            resSp.Children.Add(MkCrashNote("Display-only estimate - not a prediction.", ColTradeWarn));
+            resultBox.Child = resSp;
+            Grid.SetColumn(resultBox, 2);
+            pasteGrid.Children.Add(resultBox);
+            pasteCard.Child = pasteGrid;
+            sp.Children.Add(pasteCard);
+
+            sv.Content = sp;
+            Grid.SetRow(sv, 0);
+            root.Children.Add(sv);
+            return root;
+        }
+
+        private TextBlock MkCrashNote(string text, Color col)
+        {
+            return new TextBlock
+            {
+                Text = text,
+                FontFamily = new FontFamily("Segoe UI"),
+                FontSize = 13,
+                Foreground = BrushOf(col),
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 7, 0, 0)
+            };
+        }
+
+        private UIElement MkCrashResRow(string label, out TextBlock val, Color col)
+        {
+            Grid g = new Grid { Margin = new Thickness(0, 5, 0, 0) };
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(150) });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            TextBlock lbl = new TextBlock { Text = label, FontFamily = new FontFamily("Consolas"), FontSize = 13.5, Foreground = BrushOf(ColMuted), VerticalAlignment = VerticalAlignment.Center };
+            Grid.SetColumn(lbl, 0);
+            g.Children.Add(lbl);
+            val = new TextBlock { Text = "--", FontFamily = new FontFamily("Consolas"), FontSize = 17, FontWeight = FontWeights.Bold, Foreground = BrushOf(col), VerticalAlignment = VerticalAlignment.Center };
+            Grid.SetColumn(val, 1);
+            g.Children.Add(val);
+            return g;
+        }
+
+        private Button MkCrashSiteBtn(string site)
+        {
+            Button b = new Button
+            {
+                Template = BuildFlatButtonTemplate(7),
+                Content = site,
+                Tag = site,
+                Cursor = Cursors.Hand,
+                Background = BrushOf(site == _crashSite ? Color.FromArgb(60, 56, 189, 248) : ColSubtle),
+                BorderBrush = BrushOf(site == _crashSite ? ColSky : ColBorder),
+                BorderThickness = new Thickness(1),
+                Padding = new Thickness(12, 6, 12, 6),
+                Margin = new Thickness(0, 0, 8, 0),
+                FontFamily = new FontFamily("Consolas"),
+                FontSize = 13.5,
+                Foreground = BrushOf(site == _crashSite ? Colors.White : ColMuted)
+            };
+            b.Click += delegate(object s, RoutedEventArgs e2)
+            {
+                SetCrashSite((string)((Button)s).Tag);
+            };
+            return b;
+        }
+
+        private void SetCrashSite(string site)
+        {
+            _crashSite = site;
+            _crashSiteText.Text = "selected: " + site;
+            AddAlert("[crash] target site set to " + site, ColMuted);
+            _crashStatusText.Text = "";
+        }
+
+        private void CopyCrashScript()
+        {
+            try
+            {
+                Clipboard.SetText(BuildCrashUserscript());
+                _crashStatusText.Text = "[OK] inject script copied - paste it into the browser console (F12) on " + _crashSite;
+                AddAlert("[crash] inject script copied to clipboard for " + _crashSite, ColTradeUp);
+                CrashMath.BeepNotify();
+            }
+            catch (Exception ex)
+            {
+                _crashStatusText.Text = "[ERR] clipboard: " + ex.Message;
+            }
+        }
+
+        private void AnalyzeCrashPaste()
+        {
+            try
+            {
+                List<double> xs = new List<double>();
+                System.Text.RegularExpressions.MatchCollection ms = Regex.Matches(_crashPasteBox.Text ?? "", "[0-9]+(?:\\.[0-9]+)?");
+                foreach (System.Text.RegularExpressions.Match m in ms)
+                {
+                    double v;
+                    if (double.TryParse(m.Value, NumberStyles.Any, CultureInfo.InvariantCulture, out v)) xs.Add(v);
+                }
+                Dictionary<string, object> est = CrashMath.Estimate(xs);
+                Dictionary<string, object> st = CrashMath.Stats(xs);
+                _crashNextVal.Text = est.ContainsKey("next") ? ((double)est["next"]).ToString("F2", CultureInfo.InvariantCulture) + "x" : "--";
+                _crashSafeVal.Text = est.ContainsKey("safe") ? ((double)est["safe"]).ToString("F2", CultureInfo.InvariantCulture) + "x" : "--";
+                _crashRoundsVal.Text = est.ContainsKey("rounds") ? ((double)est["rounds"]).ToString(CultureInfo.InvariantCulture) : "0";
+                _crashDetailText.Text = "EMA(a=0.25): " + st["ema_a25"] + "  |  Median10: " + st["median10"] + "  |  Mean10: " + st["mean10"]
+                    + "  |  streak<2x: " + st["streak_below_2x"]
+                    + "  |  pct<2x: " + st["pct_below_2x"] + "%";
+                AddAlert("[crash] manual analyze: next " + _crashNextVal.Text + " / safe " + _crashSafeVal.Text + " from " + _crashRoundsVal.Text + " rounds (display-only)", ColMuted);
+            }
+            catch (Exception ex)
+            {
+                _crashDetailText.Text = "analyze error: " + ex.Message;
+            }
+        }
+
+        private string BuildCrashUserscript()
+        {
+            return @"(function(){
+if(window.__NULIMIT_CRASH__){alert('NuLimit overlay already active');return;}
+window.__NULIMIT_CRASH__=true;
+var hist=[];
+var panel=document.createElement('div');
+panel.style.cssText='position:fixed;top:16px;right:16px;z-index:999999;background:#0b0d12ee;border:1px solid #38bdf8;border-radius:10px;color:#e4e7ee;font:12px/1.55 Consolas,monospace;padding:12px 14px;min-width:230px;box-shadow:0 0 24px rgba(56,189,248,.35)';
+panel.innerHTML='<div style=\u0027font-weight:bold;color:#38bdf8;margin-bottom:6px\u0027>NuLimit Crash Stats ('__NLSITE__')</div>'
++'<div>Next <b id=nlx style=\u0027color:#fff\u0027>..</b></div>'
++'<div>Safe <b id=nls style=\u0027color:#26de81\u0027>..</b></div>'
++'<div>Rounds <b id=nlr style=\u0027color:#fff\u0027>0</b></div>'
++'<div id=nld style=\u0027color:#7f8594;font-size:10px;margin-top:5px\u0027>EMA+Median10+Mean10</div>'
++'<div style=\u0027color:#f5a623;font-size:9.5px;margin-top:5px\u0027>Display-only estimate - not a prediction. RNG game!</div>'
++'<div style=\u0027margin-top:8px\u0027><button id=nlrst style=\u0027background:#18202c;color:#e4e7ee;border:1px solid #232630;border-radius:6px;padding:3px 10px;cursor:pointer\u0027>Reset</button> <button id=nlmin style=\u0027background:#18202c;color:#e4e7ee;border:1px solid #232630;border-radius:6px;padding:3px 10px;cursor:pointer\u0027>Min</button></div>';
+document.body.appendChild(panel);
+function med(a){if(!a.length)return 0;var s=a.slice().sort(function(x,y){return x-y});var m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2;}
+function mean(a){if(!a.length)return 0;var s=0;for(var i=0;i<a.length;i++)s+=a[i];return s/a.length;}
+function ema(a,al){if(!a.length)return 0;var e=a[0];for(var i=1;i<a.length;i++)e=a[i]*al+e*(1-al);return e;}
+function upd(){var take=hist.slice(-10);var e=ema(hist,.25),m=med(take),mn=mean(take);
+var next=.45*e+.35*m+.2*mn;var safe=next*.95;
+document.getElementById('nlx').textContent=next.toFixed(2)+'x';
+document.getElementById('nls').textContent=safe.toFixed(2)+'x';
+document.getElementById('nlr').textContent=hist.length;
+document.getElementById('nld').textContent='EMA '+e.toFixed(2)+' | Med '+m.toFixed(2)+' | Mean '+mn.toFixed(2);}
+function scan(){
+var txt=document.body.innerText||'';
+var ms=txt.match(/[x\u00d7]\s*([0-9]+(?:[.,][0-9]+)?)/gi);
+if(!ms)return;
+var vals=[];
+for(var i=0;i<ms.length;i++){var mm=ms[i].match(/([0-9]+(?:[.,][0-9]+)?)/);if(!mm)continue;var v=parseFloat(mm[1].replace(',','.'));if(v>=1.01&&v<=100000)vals.push(v);}
+if(!vals.length)return;
+var last=vals[vals.length-1];
+if(hist.length===0){hist=vals.slice(-300);upd();return;}
+var prevLast=hist[hist.length-1];
+if(last!==prevLast){hist.push(last);if(hist.length>300)hist=hist.slice(-300);upd();}}
+var t=null;
+function kick(){if(t)return;t=setTimeout(function(){t=null;try{scan()}catch(e){}},1200);}
+new MutationObserver(kick).observe(document.body,{childList:true,subtree:true,characterData:true});
+setInterval(kick,2000);
+document.getElementById('nlrst').onclick=function(){hist=[];document.getElementById('nlr').textContent='0';};
+document.getElementById('nlmin').onclick=function(){var d=document.getElementById('nld');var b=document.getElementById('nlx').parentNode.parentNode;d.style.display=d.style.display==='none'?'block':'none';};
+kick();
+})();".Replace("__NLSITE__", _crashSite);
+        }
+
+        private void RunMoonScan()
+        {
+            if (_moonBtn != null) _moonBtn.IsEnabled = false;
+            SetStatus("SCAN", "FETCHING 24H TICKERS (MOON RADAR)...");
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                List<Ticker24> tickers;
+                bool ok = MarketClient.TryFetchTickers24h(out tickers);
+                Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(delegate
+                {
+                    if (_moonBtn != null) _moonBtn.IsEnabled = true;
+                    if (!ok)
+                    {
+                        SetStatus("OFFLINE", "MOON RADAR FETCH FAILED - CHECK INTERNET / VPN");
+                        AddAlert("[moon] 24h ticker fetch failed - " + MarketClient.LastError, ColError);
+                        return;
+                    }
+                    StringBuilder sb = new StringBuilder();
+                    double top = 0;
+                    for (int i = 0; i < Math.Min(8, tickers.Count); i++)
+                    {
+                        Ticker24 t = tickers[i];
+                        if (t.ChangePct > top) top = t.ChangePct;
+                        string line = "[MOON] " + t.Symbol + "  +" + t.ChangePct.ToString("F1", CultureInfo.InvariantCulture) + "%  vol $" + (t.QuoteVolume / 1000000.0).ToString("F1", CultureInfo.InvariantCulture) + "M  px " + TradeSignals.FormatPrice(t.LastPrice);
+                        AddAlert(line, t.ChangePct >= 15 ? ColTradeUp : ColMuted);
+                        if (i < 4) sb.Append(t.Symbol.Replace("USDT", "")).Append(" +").Append(t.ChangePct.ToString("F0", CultureInfo.InvariantCulture)).Append("%  ");
+                    }
+                    _moonSummary = sb.ToString().Trim();
+                    SetStatus("LIVE", "MOON RADAR DONE - TOP 24H MOVERS VIA " + MarketClient.LastEndpoint);
+                    AddAlert("[moon] momentum list refreshed (momentum is not a prediction - high pump = high risk)", ColTradeWarn);
+                    if (top >= 25) { PlayAlarm(); FlashTaskbar(); }
+                }));
+            });
         }
 
         // ---------------------------------------------------------------------
@@ -2864,7 +3725,8 @@ namespace NuLimitPy
         private static readonly string[] TradeSymbols = new string[]
         {
             "BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT",
-            "DOGEUSDT", "ADAUSDT", "AVAXUSDT", "LINKUSDT", "DOTUSDT"
+            "DOGEUSDT", "ADAUSDT", "AVAXUSDT", "LINKUSDT", "DOTUSDT",
+            "LTCUSDT", "DASHUSDT", "TRXUSDT", "ETCUSDT"
         };
         private static readonly string[] TradeTfs = new string[] { "1m", "5m", "15m", "1h" };
 
@@ -2940,9 +3802,9 @@ namespace NuLimitPy
         {
             Grid root = new Grid();
             root.Background = BrushOf(ColBg);
-            root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(46) });
+            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-            root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(138) });
+            root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(150) });
 
             root.Children.Add(BuildTradeToolbar());
 
@@ -2993,8 +3855,8 @@ namespace NuLimitPy
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-            StackPanel left = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            left.Children.Add(new TextBlock { Text = "PAIR", FontFamily = new FontFamily("Consolas"), FontSize = 9.5, Foreground = BrushOf(ColMuted), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) });
+            WrapPanel left = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
+            left.Children.Add(new TextBlock { Text = "PAIR", FontFamily = new FontFamily("Consolas"), FontSize = 11, Foreground = BrushOf(ColMuted), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) });
             for (int i = 0; i < TradeSymbols.Length; i++)
             {
                 string sym = TradeSymbols[i];
@@ -3006,7 +3868,7 @@ namespace NuLimitPy
                 left.Children.Add(b);
             }
             left.Children.Add(new Border { Width = 1, Height = 20, Background = BrushOf(ColBorder), Margin = new Thickness(8, 0, 8, 0) });
-            left.Children.Add(new TextBlock { Text = "TF", FontFamily = new FontFamily("Consolas"), FontSize = 9.5, Foreground = BrushOf(ColMuted), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) });
+            left.Children.Add(new TextBlock { Text = "TF", FontFamily = new FontFamily("Consolas"), FontSize = 11, Foreground = BrushOf(ColMuted), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) });
             _tfBtns = new Button[TradeTfs.Length];
             for (int i = 0; i < TradeTfs.Length; i++)
             {
@@ -3043,6 +3905,13 @@ namespace NuLimitPy
                 StyleToggle(_soundBtn, _soundOn);
             });
             StyleToggle(_soundBtn, true);
+            _moonBtn = MakeTradePill("RISING", "", delegate(object s, RoutedEventArgs e2) { RunMoonScan(); });
+            _moonBtn.Background = BrushOf(Color.FromArgb(46, 245, 158, 11));
+            _moonBtn.BorderBrush = BrushOf(ColTradeWarn);
+            _moonBtn.Foreground = BrushOf(Color.FromRgb(253, 230, 138));
+            _moonBtn.FontWeight = FontWeights.Bold;
+            left.Children.Add(_moonBtn);
+
             left.Children.Add(_soundBtn);
 
             Grid.SetColumn(left, 0);
@@ -3062,7 +3931,7 @@ namespace NuLimitPy
             {
                 Text = "INITIALIZING MARKET FEED...",
                 FontFamily = new FontFamily("Consolas"),
-                FontSize = 10,
+                FontSize = 11.5,
                 Foreground = BrushOf(ColMuted),
                 VerticalAlignment = VerticalAlignment.Center
             };
@@ -3089,7 +3958,7 @@ namespace NuLimitPy
                 Padding = new Thickness(7, 2, 7, 2),
                 Margin = new Thickness(2, 0, 2, 0),
                 FontFamily = new FontFamily("Consolas"),
-                FontSize = 10.5
+                FontSize = 12
             };
             b.Click += onClick;
             return b;
@@ -3116,15 +3985,15 @@ namespace NuLimitPy
             {
                 Text = "TACTICAL RADAR",
                 FontFamily = new FontFamily("Consolas"),
-                FontSize = 12,
+                FontSize = 13.5,
                 FontWeight = FontWeights.Bold,
                 Foreground = BrushOf(ColPrimary)
             });
             TextBlock hint = new TextBlock
             {
-                Text = "10 pairs x 4 TFs - click a row to load chart",
+                Text = "14 pairs x 4 TFs - click a row to load chart",
                 FontFamily = new FontFamily("Consolas"),
-                FontSize = 9,
+                FontSize = 10.5,
                 Foreground = BrushOf(ColMuted),
                 HorizontalAlignment = HorizontalAlignment.Right,
                 VerticalAlignment = VerticalAlignment.Center,
@@ -3136,7 +4005,7 @@ namespace NuLimitPy
             {
                 Text = "waiting for first scan...",
                 FontFamily = new FontFamily("Consolas"),
-                FontSize = 9.5,
+                FontSize = 11,
                 Foreground = BrushOf(Color.FromRgb(125, 211, 252)),
                 VerticalAlignment = VerticalAlignment.Center
             };
@@ -3181,7 +4050,7 @@ namespace NuLimitPy
             {
                 Text = "LIVE CANDLES + EMA9 / EMA21 / EMA50 + SIGNAL LEVELS",
                 FontFamily = new FontFamily("Consolas"),
-                FontSize = 8.5,
+                FontSize = 10,
                 Foreground = BrushOf(ColMuted),
                 Margin = new Thickness(0, 2, 0, 0)
             });
@@ -3203,7 +4072,7 @@ namespace NuLimitPy
             {
                 Text = "waiting for data...",
                 FontFamily = new FontFamily("Consolas"),
-                FontSize = 10.5,
+                FontSize = 12,
                 Foreground = BrushOf(ColMuted),
                 HorizontalAlignment = HorizontalAlignment.Right
             };
@@ -3212,7 +4081,7 @@ namespace NuLimitPy
             {
                 Text = "H -   L -",
                 FontFamily = new FontFamily("Consolas"),
-                FontSize = 9.5,
+                FontSize = 11,
                 Foreground = BrushOf(ColMuted),
                 HorizontalAlignment = HorizontalAlignment.Right
             };
@@ -3239,7 +4108,7 @@ namespace NuLimitPy
             {
                 Text = "TRADE SIGNAL - MULTI-TF CONSENSUS",
                 FontFamily = new FontFamily("Consolas"),
-                FontSize = 11.5,
+                FontSize = 13,
                 FontWeight = FontWeights.Bold,
                 Foreground = BrushOf(ColSky)
             });
@@ -3283,7 +4152,7 @@ namespace NuLimitPy
             {
                 Text = "0%",
                 FontFamily = new FontFamily("Consolas"),
-                FontSize = 11,
+                FontSize = 12.5,
                 FontWeight = FontWeights.Bold,
                 Foreground = BrushOf(ColPrimary),
                 VerticalAlignment = VerticalAlignment.Center,
@@ -3310,7 +4179,7 @@ namespace NuLimitPy
                 {
                     Text = TradeTfs[i] + "  --",
                     FontFamily = new FontFamily("Consolas"),
-                    FontSize = 10,
+                    FontSize = 11.5,
                     Foreground = BrushOf(ColMuted)
                 };
                 chip.Child = tb;
@@ -3331,7 +4200,7 @@ namespace NuLimitPy
             {
                 Text = "Run a scan to generate the tactical plan.",
                 FontFamily = new FontFamily("Consolas"),
-                FontSize = 10,
+                FontSize = 11.5,
                 TextWrapping = TextWrapping.Wrap,
                 Foreground = BrushOf(Color.FromRgb(190, 197, 212)),
                 Margin = new Thickness(0, 10, 0, 0)
@@ -3342,7 +4211,7 @@ namespace NuLimitPy
             {
                 Text = "",
                 FontFamily = new FontFamily("Consolas"),
-                FontSize = 9,
+                FontSize = 10.5,
                 TextWrapping = TextWrapping.Wrap,
                 Foreground = BrushOf(ColMuted),
                 Margin = new Thickness(0, 6, 0, 0)
@@ -3353,7 +4222,7 @@ namespace NuLimitPy
             {
                 Text = "signal engine = EMA stack + MACD + RSI + Stoch + BB + pattern + volume (ATR risk model)",
                 FontFamily = new FontFamily("Consolas"),
-                FontSize = 8.5,
+                FontSize = 10,
                 TextWrapping = TextWrapping.Wrap,
                 Foreground = BrushOf(Color.FromRgb(90, 96, 110)),
                 Margin = new Thickness(0, 8, 0, 0)
@@ -3369,7 +4238,7 @@ namespace NuLimitPy
             {
                 Text = "-",
                 FontFamily = new FontFamily("Consolas"),
-                FontSize = 11.5,
+                FontSize = 13,
                 FontWeight = FontWeights.Bold,
                 Foreground = BrushOf(col)
             };
@@ -3384,7 +4253,7 @@ namespace NuLimitPy
             {
                 Text = label,
                 FontFamily = new FontFamily("Consolas"),
-                FontSize = 10,
+                FontSize = 11.5,
                 Foreground = BrushOf(ColMuted),
                 VerticalAlignment = VerticalAlignment.Center
             };
@@ -3403,7 +4272,7 @@ namespace NuLimitPy
             {
                 Text = "POSITION SIZE / RISK CALCULATOR",
                 FontFamily = new FontFamily("Consolas"),
-                FontSize = 11.5,
+                FontSize = 13,
                 FontWeight = FontWeights.Bold,
                 Foreground = BrushOf(ColSky)
             });
@@ -3420,32 +4289,32 @@ namespace NuLimitPy
             outs.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
             StackPanel c1 = new StackPanel();
-            c1.Children.Add(new TextBlock { Text = "POSITION SIZE", FontFamily = new FontFamily("Consolas"), FontSize = 9, Foreground = BrushOf(ColMuted) });
-            _rcPosText = new TextBlock { Text = "-", FontFamily = new FontFamily("Consolas"), FontSize = 11.5, FontWeight = FontWeights.Bold, Foreground = BrushOf(Colors.White), TextWrapping = TextWrapping.Wrap };
+            c1.Children.Add(new TextBlock { Text = "POSITION SIZE", FontFamily = new FontFamily("Consolas"), FontSize = 10.5, Foreground = BrushOf(ColMuted) });
+            _rcPosText = new TextBlock { Text = "-", FontFamily = new FontFamily("Consolas"), FontSize = 13, FontWeight = FontWeights.Bold, Foreground = BrushOf(Colors.White), TextWrapping = TextWrapping.Wrap };
             c1.Children.Add(_rcPosText);
             Grid.SetColumn(c1, 0);
             Grid.SetRow(c1, 0);
             outs.Children.Add(c1);
 
             StackPanel c2 = new StackPanel();
-            c2.Children.Add(new TextBlock { Text = "MARGIN USED", FontFamily = new FontFamily("Consolas"), FontSize = 9, Foreground = BrushOf(ColMuted) });
-            _rcMarginText = new TextBlock { Text = "-", FontFamily = new FontFamily("Consolas"), FontSize = 11.5, FontWeight = FontWeights.Bold, Foreground = BrushOf(Colors.White) };
+            c2.Children.Add(new TextBlock { Text = "MARGIN USED", FontFamily = new FontFamily("Consolas"), FontSize = 10.5, Foreground = BrushOf(ColMuted) });
+            _rcMarginText = new TextBlock { Text = "-", FontFamily = new FontFamily("Consolas"), FontSize = 13, FontWeight = FontWeights.Bold, Foreground = BrushOf(Colors.White) };
             c2.Children.Add(_rcMarginText);
             Grid.SetColumn(c2, 2);
             Grid.SetRow(c2, 0);
             outs.Children.Add(c2);
 
             StackPanel c3 = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
-            c3.Children.Add(new TextBlock { Text = "MAX LOSS @ SL", FontFamily = new FontFamily("Consolas"), FontSize = 9, Foreground = BrushOf(ColMuted) });
-            _rcLossText = new TextBlock { Text = "-", FontFamily = new FontFamily("Consolas"), FontSize = 11.5, FontWeight = FontWeights.Bold, Foreground = BrushOf(ColTradeDown) };
+            c3.Children.Add(new TextBlock { Text = "MAX LOSS @ SL", FontFamily = new FontFamily("Consolas"), FontSize = 10.5, Foreground = BrushOf(ColMuted) });
+            _rcLossText = new TextBlock { Text = "-", FontFamily = new FontFamily("Consolas"), FontSize = 13, FontWeight = FontWeights.Bold, Foreground = BrushOf(ColTradeDown) };
             c3.Children.Add(_rcLossText);
             Grid.SetColumn(c3, 0);
             Grid.SetRow(c3, 1);
             outs.Children.Add(c3);
 
             StackPanel c4 = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
-            c4.Children.Add(new TextBlock { Text = "EST. LIQUIDATION", FontFamily = new FontFamily("Consolas"), FontSize = 9, Foreground = BrushOf(ColMuted) });
-            _rcLiqText = new TextBlock { Text = "-", FontFamily = new FontFamily("Consolas"), FontSize = 11.5, FontWeight = FontWeights.Bold, Foreground = BrushOf(ColTradeWarn) };
+            c4.Children.Add(new TextBlock { Text = "EST. LIQUIDATION", FontFamily = new FontFamily("Consolas"), FontSize = 10.5, Foreground = BrushOf(ColMuted) });
+            _rcLiqText = new TextBlock { Text = "-", FontFamily = new FontFamily("Consolas"), FontSize = 13, FontWeight = FontWeights.Bold, Foreground = BrushOf(ColTradeWarn) };
             c4.Children.Add(_rcLiqText);
             Grid.SetColumn(c4, 2);
             Grid.SetRow(c4, 1);
@@ -3457,7 +4326,7 @@ namespace NuLimitPy
             {
                 Text = "position = (balance x risk%) / SL distance  -  margin = position / leverage",
                 FontFamily = new FontFamily("Consolas"),
-                FontSize = 8.5,
+                FontSize = 10,
                 TextWrapping = TextWrapping.Wrap,
                 Foreground = BrushOf(Color.FromRgb(90, 96, 110)),
                 Margin = new Thickness(0, 8, 0, 0)
@@ -3471,7 +4340,7 @@ namespace NuLimitPy
             TextBox tb = new TextBox
             {
                 Text = initial,
-                Height = 24,
+                Height = 26,
                 Background = BrushOf(ColSubtle),
                 Foreground = BrushOf(Colors.White),
                 BorderBrush = BrushOf(ColBorder),
@@ -3480,7 +4349,7 @@ namespace NuLimitPy
                 SelectionBrush = BrushOf(ColSky),
                 Padding = new Thickness(5, 2, 5, 2),
                 FontFamily = new FontFamily("Consolas"),
-                FontSize = 11
+                FontSize = 12.5
             };
             tb.TextChanged += delegate { RecalcRisk(); };
             return tb;
@@ -3495,7 +4364,7 @@ namespace NuLimitPy
             {
                 Text = label,
                 FontFamily = new FontFamily("Consolas"),
-                FontSize = 10,
+                FontSize = 11.5,
                 Foreground = BrushOf(ColMuted),
                 VerticalAlignment = VerticalAlignment.Center
             };
@@ -3520,7 +4389,7 @@ namespace NuLimitPy
             {
                 Text = "ALERT FEED",
                 FontFamily = new FontFamily("Consolas"),
-                FontSize = 11.5,
+                FontSize = 13,
                 FontWeight = FontWeights.Bold,
                 Foreground = BrushOf(ColPrimary)
             });
@@ -3528,7 +4397,7 @@ namespace NuLimitPy
             {
                 Text = "sound + taskbar flash fire on signals with confidence >= 70% (15 min cooldown per pair)",
                 FontFamily = new FontFamily("Consolas"),
-                FontSize = 9,
+                FontSize = 10.5,
                 Foreground = BrushOf(ColMuted),
                 HorizontalAlignment = HorizontalAlignment.Right,
                 VerticalAlignment = VerticalAlignment.Center
@@ -3586,7 +4455,7 @@ namespace NuLimitPy
             {
                 Text = DateTime.Now.ToString("HH:mm:ss", CultureInfo.InvariantCulture) + "  " + line,
                 FontFamily = new FontFamily("Consolas"),
-                FontSize = 10.5,
+                FontSize = 12,
                 Foreground = BrushOf(col),
                 TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 1, 0, 1)
@@ -3824,9 +4693,9 @@ namespace NuLimitPy
                 _radarCountText.Text = "waiting for first scan...";
                 TextBlock ph = new TextBlock
                 {
-                    Text = "Scanning 10 pairs x 4 timeframes:\nBTC  ETH  SOL  BNB  XRP\nDOGE  ADA  AVAX  LINK  DOT\n\nSignals appear here ranked by confidence.",
+                    Text = "Scanning 14 pairs x 4 timeframes:\nBTC  ETH  SOL  BNB  XRP\nDOGE  ADA  AVAX  LINK  DOT\n\nSignals appear here ranked by confidence.",
                     FontFamily = new FontFamily("Consolas"),
-                    FontSize = 10.5,
+                    FontSize = 12,
                     Foreground = BrushOf(ColMuted),
                     Margin = new Thickness(10),
                     TextWrapping = TextWrapping.Wrap
@@ -3875,7 +4744,7 @@ namespace NuLimitPy
             {
                 Text = it.Symbol,
                 FontFamily = new FontFamily("Consolas"),
-                FontSize = 12,
+                FontSize = 13.5,
                 FontWeight = FontWeights.Bold,
                 Foreground = BrushOf(active ? Colors.White : ColPrimary)
             };
@@ -3897,7 +4766,7 @@ namespace NuLimitPy
             {
                 Text = it.Side + " " + it.Confidence + "%",
                 FontFamily = new FontFamily("Consolas"),
-                FontSize = 9.5,
+                FontSize = 11,
                 FontWeight = FontWeights.Bold,
                 Foreground = BrushOf(isLong || isShort ? Colors.White : ColMuted)
             };
@@ -3914,7 +4783,7 @@ namespace NuLimitPy
             {
                 Text = TradeSignals.FormatPrice(it.Price) + "   " + (chg >= 0 ? "+" : "") + chg.ToString("F2", CultureInfo.InvariantCulture) + "%",
                 FontFamily = new FontFamily("Consolas"),
-                FontSize = 10.5,
+                FontSize = 12,
                 Foreground = BrushOf(chg >= 0 ? ColTradeUp : ColTradeDown)
             };
             Grid.SetColumn(priceT, 0);
@@ -3923,7 +4792,7 @@ namespace NuLimitPy
             {
                 Text = it.Agreement + "/4 TF",
                 FontFamily = new FontFamily("Consolas"),
-                FontSize = 9.5,
+                FontSize = 11,
                 Foreground = BrushOf(ColMuted)
             };
             Grid.SetColumn(agrT, 1);
@@ -4266,7 +5135,7 @@ namespace NuLimitPy
                 Text = ">_",
                 FontFamily = new FontFamily("Consolas"),
                 FontWeight = FontWeights.Bold,
-                FontSize = 13,
+                FontSize = 14.5,
                 Foreground = BrushOf(ColSky),
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center
@@ -4297,7 +5166,7 @@ namespace NuLimitPy
             {
                 Text = "v2.0",
                 FontFamily = new FontFamily("Consolas"),
-                FontSize = 10,
+                FontSize = 11.5,
                 Foreground = BrushOf(Color.FromRgb(125, 211, 252))
             };
             nameLine.Children.Add(verPill);
@@ -4306,7 +5175,7 @@ namespace NuLimitPy
             {
                 Text = "Native C# Tactical Pipeline IDE",
                 FontFamily = new FontFamily("Consolas"),
-                FontSize = 10,
+                FontSize = 11.5,
                 Foreground = BrushOf(ColMuted)
             });
             brandRow.Children.Add(titleStack);
@@ -4342,6 +5211,8 @@ namespace NuLimitPy
             _navStdlibBtn = CreatePillButton("", false, delegate { SwitchSection("stdlib"); });
             navRow.Children.Add(_navTradeBtn);
             navRow.Children.Add(_navStudioBtn);
+            _navCrashBtn = CreatePillButton("", false, delegate { SwitchSection("crash"); });
+            navRow.Children.Add(_navCrashBtn);
             navRow.Children.Add(_navStdlibBtn);
             navBox.Child = navRow;
             Grid.SetColumn(navBox, 1);
@@ -4349,6 +5220,8 @@ namespace NuLimitPy
 
             // Right: Native Engine Status + Language Switch + Window Chrome Buttons
             StackPanel rightCluster = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+
+            rightCluster.Children.Add(BuildCopilotHeaderButton());
 
             Border engineBadge = new Border
             {
@@ -4375,7 +5248,7 @@ namespace NuLimitPy
             {
                 Text = "C# .NET Native",
                 FontFamily = new FontFamily("Consolas"),
-                FontSize = 11,
+                FontSize = 12.5,
                 Foreground = BrushOf(Color.FromRgb(200, 206, 218))
             });
             engineBadge.Child = engineInner;
@@ -4451,7 +5324,7 @@ namespace NuLimitPy
                 }
             };
 
-            Canvas tgCanvas = new Canvas { Width = 24, Height = 24, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            Canvas tgCanvas = new Canvas { Width = 24, Height = 26, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
 
             // Glossy top specular arc
             Border specular = new Border
@@ -4494,7 +5367,7 @@ namespace NuLimitPy
             {
                 Text = "@NuLimit",
                 FontFamily = new FontFamily("Consolas"),
-                FontSize = 11,
+                FontSize = 12.5,
                 Foreground = BrushOf(Color.FromRgb(147, 215, 250)),
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(7, 0, 0, 0)
@@ -4536,6 +5409,9 @@ namespace NuLimitPy
 
             // 1. Tactical Preset Cards Row
             _presetStrip = new WrapPanel { Margin = new Thickness(0, 0, 0, 12) };
+
+            // Beginner guide strip
+            page.Children.Add(BuildStudioGuideRow());
             page.Children.Add(_presetStrip);
 
             // 2. Editor (Left) + Native AgentTrace Waterfall (Right)
@@ -4599,7 +5475,7 @@ namespace NuLimitPy
                 Padding = new Thickness(12, 5, 12, 5),
                 FontFamily = new FontFamily("Segoe UI"),
                 FontWeight = FontWeights.SemiBold,
-                FontSize = 12
+                FontSize = 13.5
             };
             _runBtn.Click += delegate { RunCurrentEditorScript(); };
             actions.Children.Add(_runBtn);
@@ -4607,7 +5483,7 @@ namespace NuLimitPy
 
             _editorTitleText = new TextBlock
             {
-                FontSize = 12,
+                FontSize = 13.5,
                 FontWeight = FontWeights.SemiBold,
                 Foreground = BrushOf(ColPrimary),
                 VerticalAlignment = VerticalAlignment.Center
@@ -4632,7 +5508,7 @@ namespace NuLimitPy
             {
                 Text = "1",
                 FontFamily = new FontFamily("Consolas"),
-                FontSize = 12.5,
+                FontSize = 14,
                 LineHeight = 20,
                 LineStackingStrategy = LineStackingStrategy.BlockLineHeight,
                 Foreground = BrushOf(Color.FromRgb(85, 92, 108)),
@@ -4646,7 +5522,7 @@ namespace NuLimitPy
                 AcceptsReturn = true,
                 AcceptsTab = true,
                 FontFamily = new FontFamily("Consolas"),
-                FontSize = 13,
+                FontSize = 14.5,
                 Foreground = BrushOf(Color.FromRgb(232, 236, 244)),
                 CaretBrush = BrushOf(ColSky),
                 Background = Brushes.Transparent,
@@ -4681,7 +5557,7 @@ namespace NuLimitPy
             {
                 Text = "Ctrl + Enter  ->  Execute & Trace AST Pipeline",
                 FontFamily = new FontFamily("Consolas"),
-                FontSize = 11,
+                FontSize = 12.5,
                 Foreground = BrushOf(ColMuted)
             };
             Grid.SetRow(foot, 2);
@@ -4721,7 +5597,7 @@ namespace NuLimitPy
             {
                 Text = "SPEED",
                 FontFamily = new FontFamily("Consolas"),
-                FontSize = 11,
+                FontSize = 12.5,
                 Foreground = BrushOf(ColMuted),
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(0, 0, 8, 0)
@@ -4772,7 +5648,7 @@ namespace NuLimitPy
             {
                 Text = "Completed",
                 FontFamily = new FontFamily("Consolas"),
-                FontSize = 11,
+                FontSize = 12.5,
                 Foreground = BrushOf(ColMuted)
             };
             statusChip.Child = _traceStatusBadge;
@@ -4793,7 +5669,7 @@ namespace NuLimitPy
             {
                 Text = "nlp_init",
                 FontFamily = new FontFamily("Consolas"),
-                FontSize = 13,
+                FontSize = 14.5,
                 FontWeight = FontWeights.SemiBold,
                 Foreground = Brushes.White,
                 Margin = new Thickness(0, 0, 9, 0)
@@ -4803,7 +5679,7 @@ namespace NuLimitPy
             {
                 Text = "C# Native",
                 FontFamily = new FontFamily("Consolas"),
-                FontSize = 11.5,
+                FontSize = 13,
                 Foreground = BrushOf(ColMuted),
                 VerticalAlignment = VerticalAlignment.Center
             };
@@ -4863,7 +5739,7 @@ namespace NuLimitPy
             _playBtnGlyph = new TextBlock
             {
                 Text = "\u275A\u275A",
-                FontSize = 11,
+                FontSize = 12.5,
                 FontWeight = FontWeights.Bold,
                 Foreground = BrushOf(ColBg),
                 HorizontalAlignment = HorizontalAlignment.Center,
@@ -4890,7 +5766,7 @@ namespace NuLimitPy
             {
                 Text = "0.00ms / 0.00ms",
                 FontFamily = new FontFamily("Consolas"),
-                FontSize = 11,
+                FontSize = 12.5,
                 Foreground = BrushOf(ColMuted),
                 TextAlignment = TextAlignment.Right,
                 VerticalAlignment = VerticalAlignment.Center
@@ -4927,7 +5803,7 @@ namespace NuLimitPy
             Border b = CreateCardBorder();
             b.Padding = new Thickness(14, 10, 14, 10);
             StackPanel sp = new StackPanel();
-            lbl = new TextBlock { FontSize = 11, Foreground = BrushOf(ColMuted) };
+            lbl = new TextBlock { FontSize = 12.5, Foreground = BrushOf(ColMuted) };
             val = new TextBlock
             {
                 FontFamily = new FontFamily("Consolas"),
@@ -5002,7 +5878,7 @@ namespace NuLimitPy
                     Padding = new Thickness(6, 2, 6, 2)
                 };
                 DockPanel.SetDock(catPill, Dock.Right);
-                catPill.Child = new TextBlock { Text = item.Category.ToUpperInvariant(), FontFamily = new FontFamily("Consolas"), FontSize = 10, Foreground = BrushOf(ColSky) };
+                catPill.Child = new TextBlock { Text = item.Category.ToUpperInvariant(), FontFamily = new FontFamily("Consolas"), FontSize = 11.5, Foreground = BrushOf(ColSky) };
                 top.Children.Add(catPill);
                 top.Children.Add(new TextBlock { Text = item.Name, FontFamily = new FontFamily("Consolas"), FontSize = 14, FontWeight = FontWeights.Bold, Foreground = Brushes.White });
                 sp.Children.Add(top);
@@ -5016,14 +5892,14 @@ namespace NuLimitPy
                     Padding = new Thickness(8, 5, 8, 5),
                     Margin = new Thickness(0, 8, 0, 8)
                 };
-                sigBox.Child = new TextBlock { Text = item.Signature, FontFamily = new FontFamily("Consolas"), FontSize = 11.5, Foreground = BrushOf(ColPrimary) };
+                sigBox.Child = new TextBlock { Text = item.Signature, FontFamily = new FontFamily("Consolas"), FontSize = 13, Foreground = BrushOf(ColPrimary) };
                 sp.Children.Add(sigBox);
 
                 sp.Children.Add(new TextBlock
                 {
                     Text = item.DescFa + "\n" + item.DescEn,
                     TextWrapping = TextWrapping.Wrap,
-                    FontSize = 11.5,
+                    FontSize = 13,
                     Foreground = BrushOf(ColMuted),
                     Margin = new Thickness(0, 0, 0, 10)
                 });
@@ -5214,7 +6090,7 @@ namespace NuLimitPy
                 {
                     Text = FormatMs(tk),
                     FontFamily = new FontFamily("Consolas"),
-                    FontSize = 10,
+                    FontSize = 11.5,
                     Foreground = BrushOf(ColMuted)
                 };
                 Canvas.SetLeft(rLbl, tx - 14);
@@ -5282,7 +6158,7 @@ namespace NuLimitPy
                 {
                     Text = glyph,
                     FontFamily = new FontFamily("Segoe UI Symbol"),
-                    FontSize = 11,
+                    FontSize = 12.5,
                     Foreground = BrushOf(isQueued ? ColMuted : (accent ? ColPrimary : Color.FromRgb(160, 166, 180)))
                 };
                 double labelX = PadX + sp.Depth * 13 + 4;
@@ -5295,7 +6171,7 @@ namespace NuLimitPy
                 {
                     Text = NuLimitEngine.Truncate(titleStr, 23),
                     FontFamily = new FontFamily("Consolas"),
-                    FontSize = 11.5,
+                    FontSize = 13,
                     Foreground = BrushOf(isQueued ? ColMuted : Colors.White)
                 };
                 Canvas.SetLeft(nameTxt, labelX + 16);
@@ -5350,7 +6226,7 @@ namespace NuLimitPy
                     {
                         Text = NuLimitEngine.Truncate(metaStr, 11) + "  " + durStr,
                         FontFamily = new FontFamily("Consolas"),
-                        FontSize = 10.5,
+                        FontSize = 12,
                         Foreground = BrushOf(isError ? ColError : Color.FromRgb(178, 184, 198)),
                         Width = MetaWidth - 6,
                         TextAlignment = TextAlignment.Right
@@ -5527,7 +6403,7 @@ namespace NuLimitPy
                     IsReadOnly = true,
                     Text = err ? _currentRun.ErrorText : (_currentRun.OutputText ?? "(null)"),
                     FontFamily = new FontFamily("Consolas"),
-                    FontSize = 12.5,
+                    FontSize = 14,
                     Foreground = BrushOf(err ? Color.FromRgb(252, 165, 165) : ColPrimary),
                     Background = Brushes.Transparent,
                     BorderThickness = new Thickness(0),
@@ -5616,7 +6492,7 @@ namespace NuLimitPy
             {
                 Text = heading,
                 FontFamily = new FontFamily("Consolas"),
-                FontSize = 10.5,
+                FontSize = 12,
                 FontWeight = FontWeights.Bold,
                 Foreground = BrushOf(ColMuted),
                 Margin = new Thickness(0, 0, 0, 6)
@@ -5626,7 +6502,7 @@ namespace NuLimitPy
                 IsReadOnly = true,
                 Text = body,
                 FontFamily = new FontFamily("Consolas"),
-                FontSize = 12,
+                FontSize = 13.5,
                 Foreground = BrushOf(bodyCol),
                 Background = Brushes.Transparent,
                 BorderThickness = new Thickness(0),
@@ -5662,14 +6538,14 @@ namespace NuLimitPy
                 {
                     Text = p.Badge,
                     FontFamily = new FontFamily("Consolas"),
-                    FontSize = 10,
+                    FontSize = 11.5,
                     FontWeight = FontWeights.Bold,
                     Foreground = BrushOf(active ? ColSky : ColMuted)
                 });
                 sp.Children.Add(new TextBlock
                 {
                     Text = _isFa ? p.TitleFa : p.TitleEn,
-                    FontSize = 12,
+                    FontSize = 13.5,
                     FontWeight = FontWeights.SemiBold,
                     Foreground = Brushes.White,
                     Margin = new Thickness(0, 4, 0, 2),
@@ -5678,7 +6554,7 @@ namespace NuLimitPy
                 sp.Children.Add(new TextBlock
                 {
                     Text = _isFa ? p.DescFa : p.DescEn,
-                    FontSize = 10.5,
+                    FontSize = 12,
                     Foreground = BrushOf(ColMuted),
                     TextWrapping = TextWrapping.Wrap,
                     Height = 30
@@ -5696,6 +6572,8 @@ namespace NuLimitPy
             _navTradeBtn.Content = _isFa ? "\u062A\u0631\u0645\u06CC\u0646\u0627\u0644 \u062A\u0631\u06CC\u062F" : "Trading Terminal";
             _navStudioBtn.Content = _isFa ? "\u0627\u0633\u062A\u0648\u062F\u06CC\u0648 \u0627\u062C\u0631\u0627 \u0648 \u062A\u0631\u06CC\u0633" : "Trace Studio";
             _navStdlibBtn.Content = _isFa ? "\u062F\u0633\u062A\u0648\u0631\u0627\u062A \u0645\u0648\u062A\u0648\u0631" : "Engine Stdlib";
+            _navCrashBtn.Content = _isFa ? "\u062A\u062D\u0644\u06CC\u0644\u06AF\u0631 \u06A9\u0631\u0634" : "Crash Analyzer";
+            _copilotBtn.Content = _isFa ? "\u062F\u0633\u062A\u06CC\u0627\u0631 \u0647\u0648\u0634\u0645\u0646\u062F" : "Nova AI";
             _editorTitleText.Text = _isFa ? "\u0648\u06CC\u0631\u0627\u06CC\u0634\u06AF\u0631 \u062E\u0637 \u0644\u0648\u0644\u0647 NuLimitPy" : "NuLimitPy Pipeline Editor";
             _runBtn.Content = _isFa ? "\u25B6  \u0627\u062C\u0631\u0627 \u0648 \u0622\u0646\u0627\u0644\u06CC\u0632 \u062A\u0631\u06CC\u0633" : "\u25B6  Run & Trace";
 
@@ -5718,9 +6596,11 @@ namespace NuLimitPy
             _tradeRoot.Visibility = sec == "trade" ? Visibility.Visible : Visibility.Collapsed;
             _studioRoot.Visibility = sec == "studio" ? Visibility.Visible : Visibility.Collapsed;
             _stdlibRoot.Visibility = sec == "stdlib" ? Visibility.Visible : Visibility.Collapsed;
+            _crashRoot.Visibility = sec == "crash" ? Visibility.Visible : Visibility.Collapsed;
             StylePill(_navTradeBtn, sec == "trade");
             StylePill(_navStudioBtn, sec == "studio");
             StylePill(_navStdlibBtn, sec == "stdlib");
+            StylePill(_navCrashBtn, sec == "crash");
         }
 
         private void SwitchInspectorTab(string tab)
@@ -5839,7 +6719,7 @@ namespace NuLimitPy
                 Padding = new Thickness(12, 5, 12, 5),
                 Margin = new Thickness(0, 0, 4, 0),
                 BorderThickness = new Thickness(0),
-                FontSize = 12,
+                FontSize = 13.5,
                 FontWeight = FontWeights.Medium
             };
             StylePill(b, active);
@@ -5866,7 +6746,7 @@ namespace NuLimitPy
                 BorderThickness = new Thickness(1),
                 Padding = new Thickness(9, 4, 9, 4),
                 FontFamily = new FontFamily("Consolas"),
-                FontSize = 11
+                FontSize = 12.5
             };
             b.Click += onClick;
             return b;
@@ -5884,7 +6764,7 @@ namespace NuLimitPy
                 Background = Brushes.Transparent,
                 Foreground = BrushOf(isClose ? Color.FromRgb(235, 120, 120) : ColMuted),
                 BorderThickness = new Thickness(0),
-                FontSize = 12,
+                FontSize = 13.5,
                 Margin = new Thickness(2, 0, 0, 0)
             };
             b.Click += onClick;
@@ -6043,7 +6923,380 @@ namespace NuLimitPy
             l.Add(new StdlibItem { Name = "stats / table", Category = "analytics", Signature = "seq |> stats  |  rows |> table", DescEn = "Statistical summary (mean, stdev, min, max) and ASCII table renderer.", DescFa = "\u0645\u062D\u0627\u0633\u0628\u0647 \u062F\u0642\u06CC\u0642 \u0622\u0645\u0627\u0631\u06CC \u0648 \u0631\u0633\u0645 \u062C\u062F\u0648\u0644 \u0645\u062A\u0646\u06CC.", Example = "range(1, 30) |> map(x -> sqrt(x)) |> stats" });
             l.Add(new StdlibItem { Name = "retry_stage", Category = "resilience", Signature = "data |> retry_stage(fn, attempts=2)", DescEn = "Automatic fault recovery with x2 retry badges on the timeline.", DescFa = "\u0628\u0627\u0632\u06CC\u0627\u0628\u06CC \u062E\u0648\u062F\u06A9\u0627\u0631 \u0627\u0632 \u062E\u0637\u0627 \u0628\u0627 \u0646\u0645\u0627\u06CC\u0634 x2 \u062F\u0631 \u062A\u0631\u06CC\u0633.", Example = "range(1, 8) |> retry_stage(d -> verify_gate(d), attempts=2) |> stats" });
             l.Add(new StdlibItem { Name = "sha256 / env_info", Category = "crypto", Signature = "data |> sha256", DescEn = "Native .NET SHA-256 cryptographic digest and CLR host telemetry.", DescFa = "\u062A\u0648\u0644\u06CC\u062F \u0647\u0634 SHA-256 \u0648 \u0645\u0634\u062E\u0635\u0627\u062A \u0633\u06CC\u0633\u062A\u0645.", Example = "{\"host\": env_info(), \"sig\": sha256(\"NuLimitPy\")}" });
+
+            l.Add(new StdlibItem { Name = "procs / system", Category = "system", Signature = "procs() |> table", DescEn = "Top 40 running Windows processes with name, PID, memory and window title.", DescFa = "\u0644\u06cc\u0633\u062a \u06f4\u06f0 \u067e\u0631\u0648\u0633\u0647 \u062f\u0631 \u062d\u0627\u0644 \u0627\u062c\u0631\u0627\u06cc \u0648\u06cc\u0646\u062f\u0648\u0632 \u0628\u0627 \u0646\u0627\u0645\u060c PID\u060c \u062d\u0627\u0641\u0638\u0647 \u0648 \u0639\u0646\u0648\u0627\u0646 \u067e\u0646\u062c\u0631\u0647.", Example = "procs() |> table" });
+            l.Add(new StdlibItem { Name = "prices / market", Category = "market", Signature = "prices(\"BTCUSDT,ETHUSDT\")", DescEn = "Live multi-exchange crypto prices (Binance/MEXC/Bybit/OKX failover).", DescFa = "\u0642\u06cc\u0645\u062a \u0644\u0627\u06cc\u0648 \u0686\u0646\u062f \u0627\u0631\u0632 \u062f\u06cc\u062c\u06cc\u062a\u0627\u0644 \u0627\u0632 \u0635\u0631\u0627\u0641\u06cc\u200c\u0647\u0627 \u0628\u0627 \u0641\u06cc\u0644\u0648\u0631 \u062e\u0648\u062f\u06a9\u0627\u0631.", Example = "prices(\"BTCUSDT,ETHUSDT,SOLUSDT\") |> table" });
+            l.Add(new StdlibItem { Name = "ema", Category = "ta", Signature = "seq |> ema(9)", DescEn = "Exponential moving average series of a numeric sequence.", DescFa = "\u0645\u06cc\u0627\u0646\u06af\u06cc\u0646 \u0645\u062a\u062d\u0631\u06a9 \u0646\u0645\u0627\u06cc\u06cc (EMA) \u0631\u0648\u06cc \u062f\u0646\u0628\u0627\u0644\u0647 \u0639\u062f\u062f\u06cc.", Example = "range(1, 30) |> ema(9) |> stats" });
+            l.Add(new StdlibItem { Name = "rsi", Category = "ta", Signature = "seq |> rsi(14)", DescEn = "Latest RSI momentum value (0-100) of a numeric sequence.", DescFa = "\u0622\u062e\u0631\u06cc\u0646 \u0645\u0642\u062f\u0627\u0631 RSI \u0645\u0648\u0645\u0646\u062a\u0648\u0645 \u0627\u0632 \u06f0 \u062a\u0627 \u06f1\u06f0\u06f0.", Example = "range(1, 40) |> rsi(14)" });
+            l.Add(new StdlibItem { Name = "median", Category = "ta", Signature = "seq |> median", DescEn = "Statistical median of a numeric sequence.", DescFa = "\u0645\u06cc\u0627\u0646\u0647 \u0622\u0645\u0627\u0631\u06cc \u062f\u0646\u0628\u0627\u0644\u0647 \u0639\u062f\u062f\u06cc.", Example = "range(1, 20) |> median" });
+            l.Add(new StdlibItem { Name = "crash_stats", Category = "crash", Signature = "rounds |> crash_stats", DescEn = "Crash-round statistics: EMA, median10, mean10, streak below 2x, pct below 2x.", DescFa = "\u0622\u0645\u0627\u0631 \u062f\u0648\u0631\u0647\u0627\u06cc \u0628\u0627\u0632\u06cc \u06a9\u0631\u0634: EMA\u060c \u0645\u06cc\u0627\u0646\u0647 \u0648 \u0645\u06cc\u0627\u0646\u06af\u06cc\u0646 \u06f1\u06f0 \u062f\u0648\u0631 \u0622\u062e\u0631\u060c \u0631\u06af\u0628\u0627\u0631 \u0632\u06cc\u0631 \u06f2 \u0627\u06cc\u06a9\u0633 \u0648 \u062f\u0631\u0635\u062f \u0632\u06cc\u0631 \u06f2 \u0627\u06cc\u06a9\u0633.", Example = "[1.2, 3.4, 1.1, 2.2] |> crash_stats" });
+            l.Add(new StdlibItem { Name = "crash_estimate", Category = "crash", Signature = "rounds |> crash_estimate", DescEn = "Display-only weighted estimate (Next / Safe with 5% margin) - NOT a prediction, RNG game.", DescFa = "\u062a\u062e\u0645\u06cc\u0646 \u0648\u0632\u0646\u200c\u062f\u0627\u0631 \u0641\u0642\u0637-\u0646\u0645\u0627\u06cc\u0634\u06cc (Next \u0648 Safe \u0628\u0627 \u062d\u0627\u0634\u06cc\u0647 \u06f5 \u062f\u0631\u0635\u062f) \u2014 \u067e\u06cc\u0634\u200c\u0628\u06cc\u0646\u06cc \u0646\u06cc\u0633\u062a\u060c \u0628\u0627\u0632\u06cc RNG \u0627\u0633\u062a!", Example = "[1.2, 3.4, 1.1, 2.2] |> crash_estimate" });
+            l.Add(new StdlibItem { Name = "risk", Category = "market", Signature = "risk(entry, stop, bal, riskPct, lev)", DescEn = "Futures position sizing: position, coin amount, margin, loss at SL, liq price.", DescFa = "\u062d\u062c\u0645 \u067e\u0648\u0632\u06cc\u0634\u0646 \u0641\u06cc\u0648\u0686\u0631\u0632: \u062d\u062c\u0645 \u067e\u0648\u0632\u06cc\u0634\u0646\u060c \u0645\u0642\u062f\u0627\u0631 \u06a9\u0648\u06cc\u0646\u060c \u0645\u0627\u0631\u062c\u06cc\u0646\u060c \u0636\u0631\u0631 \u062f\u0631 \u062d\u062f \u0636\u0631\u0631 \u0648 \u0642\u06cc\u0645\u062a \u0645\u0627\u06cc\u0639\u200c\u0633\u0627\u0632\u06cc.", Example = "risk(3120, 3095, 1000, 2, 10) |> table" });
+            l.Add(new StdlibItem { Name = "alert", Category = "resilience", Signature = "msg |> alert", DescEn = "Tactical sound alarm (kernel32 Beep) and returns ALERT string.", DescFa = "\u0622\u0644\u0627\u0631\u0645 \u0635\u0648\u062a\u06cc \u062a\u0627\u06a9\u062a\u06cc\u06a9\u06cc \u0628\u0627 \u0628\u06cc\u067e \u0648 \u0628\u0627\u0632\u06af\u0634\u062a \u0631\u0634\u062a\u0647 \u0647\u0634\u062f\u0627\u0631.", Example = "stats |> alert" });
+
             return l;
+        }
+    }
+
+    // =========================================================================
+    // 4. Nova AI Copilot - floating tactical assistant window (native SAPI)
+    // =========================================================================
+    internal sealed class NuLimitCopilotWindow : Window
+    {
+        private readonly NuLimitStudioWindow _owner;
+        private readonly string _workspaceRoot;
+        private StackPanel _chatList;
+        private ScrollViewer _chatScroll;
+        private TextBox _inputBox;
+        private Button _voiceBtn;
+        private bool _voiceOn = true;
+        private object _synth;
+
+        public NuLimitCopilotWindow(NuLimitStudioWindow owner, string workspaceRoot)
+        {
+            _owner = owner;
+            _workspaceRoot = workspaceRoot;
+
+            Title = "Nova AI Copilot";
+            Width = 342;
+            Height = 560;
+            WindowStyle = WindowStyle.None;
+            ResizeMode = ResizeMode.NoResize;
+            WindowStartupLocation = WindowStartupLocation.Manual;
+            Topmost = true;
+            ShowInTaskbar = false;
+            ShowActivated = true;
+            Background = BrushOf(Color.FromRgb(11, 12, 17));
+            Border outer = new Border();
+            outer.BorderBrush = BrushOf(Color.FromArgb(140, 167, 139, 250));
+            outer.BorderThickness = new Thickness(1);
+            outer.CornerRadius = new CornerRadius(12);
+            outer.Background = BrushOf(Color.FromRgb(11, 12, 17));
+            outer.Child = BuildUi();
+            Content = outer;
+        }
+
+        private static SolidColorBrush BrushOf(Color c)
+        {
+            SolidColorBrush b = new SolidColorBrush(c);
+            b.Freeze();
+            return b;
+        }
+
+        private UIElement BuildUi()
+        {
+            Grid root = new Grid();
+            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+            // Header: avatar + title + voice + close (draggable)
+            Border header = new Border
+            {
+                Background = BrushOf(Color.FromRgb(15, 16, 22)),
+                Padding = new Thickness(10, 8, 10, 8),
+                CornerRadius = new CornerRadius(12, 12, 0, 0)
+            };
+            header.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e)
+            {
+                if (e.ButtonState == MouseButtonState.Pressed) DragMove();
+            };
+            Grid hg = new Grid();
+            hg.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            hg.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            hg.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            Border avatar = new Border
+            {
+                Width = 52,
+                Height = 52,
+                CornerRadius = new CornerRadius(26),
+                BorderBrush = BrushOf(Color.FromArgb(150, 167, 139, 250)),
+                BorderThickness = new Thickness(2),
+                Margin = new Thickness(0, 0, 9, 0)
+            };
+            try
+            {
+                string img = Path.Combine(_workspaceRoot, Path.Combine("assets", "copilot.jpg"));
+                if (File.Exists(img))
+                {
+                    BitmapImage bi = new BitmapImage();
+                    bi.BeginInit();
+                    bi.CacheOption = BitmapCacheOption.OnLoad;
+                    bi.UriSource = new Uri(img, UriKind.Absolute);
+                    bi.EndInit();
+                    ImageBrush ib = new ImageBrush(bi);
+                    ib.Stretch = Stretch.UniformToFill;
+                    avatar.Background = ib;
+                }
+                else
+                {
+                    avatar.Background = BrushOf(Color.FromRgb(28, 30, 42));
+                    avatar.Child = new TextBlock { Text = "AI", Foreground = BrushOf(Color.FromRgb(167, 139, 250)), FontSize = 16, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+                }
+            }
+            catch
+            {
+            }
+            Grid.SetColumn(avatar, 0);
+            hg.Children.Add(avatar);
+
+            StackPanel titleSp = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            titleSp.Children.Add(new TextBlock
+            {
+                Text = "NOVA - Tactical AI Copilot",
+                FontFamily = new FontFamily("Consolas"),
+                FontSize = 14,
+                FontWeight = FontWeights.Bold,
+                Foreground = BrushOf(Color.FromRgb(196, 181, 253))
+            });
+            titleSp.Children.Add(new TextBlock
+            {
+                Text = "\u0645\u0646 \u0647\u0645\u06CC\u0634\u0647 \u062D\u0648\u0627\u0633\u0645 \u0628\u0647 \u0631\u0627\u062F\u0627\u0631 \u0648 \u0686\u0627\u0631\u062A \u0648 \u06A9\u0631\u0634 \u0647\u0633\u062A",
+                FontFamily = new FontFamily("Segoe UI"),
+                FontSize = 12,
+                Foreground = BrushOf(Color.FromRgb(127, 133, 148)),
+                Margin = new Thickness(0, 2, 0, 0)
+            });
+            Grid.SetColumn(titleSp, 1);
+            hg.Children.Add(titleSp);
+
+            StackPanel hdrBtns = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            _voiceBtn = new Button
+            {
+                Template = MakeFlatTpl(6),
+                Content = "VOICE: ON",
+                Cursor = Cursors.Hand,
+                Background = BrushOf(Color.FromArgb(46, 52, 211, 153)),
+                BorderBrush = BrushOf(Color.FromRgb(52, 211, 153)),
+                BorderThickness = new Thickness(1),
+                Padding = new Thickness(6, 3, 6, 3),
+                FontFamily = new FontFamily("Consolas"),
+                FontSize = 11.5,
+                Foreground = BrushOf(Colors.White)
+            };
+            _voiceBtn.Click += delegate
+            {
+                _voiceOn = !_voiceOn;
+                _voiceBtn.Content = _voiceOn ? "VOICE: ON" : "VOICE: OFF";
+                StyleBtn(_voiceBtn, _voiceOn, Color.FromRgb(52, 211, 153));
+                if (_voiceOn) Speak("\u0635\u062F\u0627\u06CC \u0645\u0646 \u0641\u0639\u0627\u0644 \u0634\u062F.");
+            };
+            hdrBtns.Children.Add(_voiceBtn);
+            Button closeBtn = new Button
+            {
+                Template = MakeFlatTpl(6),
+                Content = "X",
+                Cursor = Cursors.Hand,
+                Background = Brushes.Transparent,
+                BorderThickness = new Thickness(0),
+                Padding = new Thickness(7, 3, 7, 3),
+                Margin = new Thickness(6, 0, 0, 0),
+                FontFamily = new FontFamily("Consolas"),
+                FontSize = 12.5,
+                Foreground = BrushOf(Color.FromRgb(235, 120, 120))
+            };
+            closeBtn.Click += delegate { Hide(); };
+            hdrBtns.Children.Add(closeBtn);
+            Grid.SetColumn(hdrBtns, 2);
+            hg.Children.Add(hdrBtns);
+            header.Child = hg;
+            root.Children.Add(header);
+
+            // Chat area
+            _chatScroll = new ScrollViewer
+            {
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                Padding = new Thickness(10, 8, 10, 8)
+            };
+            _chatList = new StackPanel();
+            _chatScroll.Content = _chatList;
+            Grid.SetRow(_chatScroll, 1);
+            root.Children.Add(_chatScroll);
+
+            // Quick action chips
+            WrapPanel quick = new WrapPanel { Margin = new Thickness(10, 4, 10, 2) };
+            AddQuickChip(quick, "\u0633\u06CC\u06AF\u0646\u0627\u0644", "\u0633\u06CC\u06AF\u0646\u0627\u0644 \u0628\u062F\u0647");
+            AddQuickChip(quick, "\u0642\u06CC\u0645\u062A", "\u0642\u06CC\u0645\u062A \u0644\u0627\u06CC\u0648");
+            AddQuickChip(quick, "\u0648\u0636\u0639\u06CC\u062A", "\u0648\u0636\u0639\u06CC\u062A \u0631\u0627\u062F\u0627\u0631");
+            AddQuickChip(quick, "\u0631\u0627\u0647\u0646\u0645\u0627", "\u0631\u0627\u0647\u0646\u0645\u0627");
+            AddQuickChip(quick, "\u06A9\u0631\u0634", "\u062A\u062D\u0644\u06CC\u0644 \u06A9\u0631\u0634 \u0686\u0637\u0648\u0631\u0647\u061F");
+            Grid.SetRow(quick, 2);
+            root.Children.Add(quick);
+
+            // Input row
+            Grid inputRow = new Grid { Margin = new Thickness(10, 6, 10, 10) };
+            inputRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            inputRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(8) });
+            inputRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            TextBox tb = new TextBox
+            {
+                Background = BrushOf(Color.FromRgb(16, 18, 24)),
+                Foreground = BrushOf(Colors.White),
+                BorderBrush = BrushOf(Color.FromRgb(35, 38, 48)),
+                BorderThickness = new Thickness(1),
+                CaretBrush = BrushOf(Colors.White),
+                SelectionBrush = BrushOf(Color.FromRgb(56, 189, 248)),
+                Padding = new Thickness(8, 6, 8, 6),
+                FontFamily = new FontFamily("Segoe UI"),
+                FontSize = 14,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Disabled
+            };
+            tb.KeyDown += delegate(object s, KeyEventArgs e)
+            {
+                if (e.Key == Key.Enter) SendCurrent();
+            };
+            _inputBox = tb;
+            Grid.SetColumn(tb, 0);
+            inputRow.Children.Add(tb);
+            Button send = new Button
+            {
+                Template = MakeFlatTpl(7),
+                Content = "SEND",
+                Cursor = Cursors.Hand,
+                Background = BrushOf(Color.FromArgb(70, 167, 139, 250)),
+                BorderBrush = BrushOf(Color.FromRgb(167, 139, 250)),
+                BorderThickness = new Thickness(1),
+                Padding = new Thickness(12, 6, 12, 6),
+                FontFamily = new FontFamily("Consolas"),
+                FontSize = 13,
+                FontWeight = FontWeights.Bold,
+                Foreground = BrushOf(Colors.White)
+            };
+            send.Click += delegate { SendCurrent(); };
+            Grid.SetColumn(send, 2);
+            inputRow.Children.Add(send);
+            Grid.SetRow(inputRow, 3);
+            root.Children.Add(inputRow);
+
+            Loaded += delegate
+            {
+                string hello = _owner.CopilotAnswer("\u0633\u0644\u0627\u0645");
+                AddBubble("NOVA", hello, Color.FromRgb(167, 139, 250));
+            };
+            return root;
+        }
+
+        private ControlTemplate MakeFlatTpl(double radius)
+        {
+            ControlTemplate tpl = new ControlTemplate(typeof(Button));
+            FrameworkElementFactory bd = new FrameworkElementFactory(typeof(Border));
+            bd.SetValue(Border.CornerRadiusProperty, new CornerRadius(radius));
+            bd.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(Control.BackgroundProperty));
+            bd.SetValue(Border.BorderBrushProperty, new TemplateBindingExtension(Control.BorderBrushProperty));
+            bd.SetValue(Border.BorderThicknessProperty, new TemplateBindingExtension(Control.BorderThicknessProperty));
+            bd.SetValue(Border.PaddingProperty, new TemplateBindingExtension(Control.PaddingProperty));
+            FrameworkElementFactory cp = new FrameworkElementFactory(typeof(ContentPresenter));
+            cp.SetValue(ContentPresenter.RecognizesAccessKeyProperty, true);
+            cp.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Center);
+            cp.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
+            bd.AppendChild(cp);
+            tpl.VisualTree = bd;
+            return tpl;
+        }
+
+        private void StyleBtn(Button b, bool on, Color accent)
+        {
+            b.Background = BrushOf(on ? Color.FromArgb(46, accent.R, accent.G, accent.B) : Brushes.Transparent.Color);
+            b.BorderBrush = BrushOf(on ? accent : Color.FromRgb(35, 38, 48));
+        }
+
+        private void AddQuickChip(WrapPanel host, string label, string question)
+        {
+            Button b = new Button
+            {
+                Template = MakeFlatTpl(6),
+                Content = label,
+                Tag = question,
+                Cursor = Cursors.Hand,
+                Background = BrushOf(Color.FromRgb(20, 22, 30)),
+                BorderBrush = BrushOf(Color.FromRgb(45, 49, 62)),
+                BorderThickness = new Thickness(1),
+                Padding = new Thickness(9, 4, 9, 4),
+                Margin = new Thickness(0, 0, 6, 4),
+                FontFamily = new FontFamily("Segoe UI"),
+                FontSize = 13,
+                Foreground = BrushOf(Color.FromRgb(196, 181, 253))
+            };
+            b.Click += delegate(object s, RoutedEventArgs e)
+            {
+                Ask((string)((Button)s).Tag);
+            };
+            host.Children.Add(b);
+        }
+
+        private void SendCurrent()
+        {
+            string t = _inputBox.Text;
+            if (string.IsNullOrWhiteSpace(t)) return;
+            _inputBox.Text = "";
+            Ask(t);
+        }
+
+        private void Ask(string userText)
+        {
+            AddBubble("YOU", userText, Color.FromRgb(56, 189, 248));
+            string ans = _owner.CopilotAnswer(userText);
+            AddBubble("NOVA", ans, Color.FromRgb(167, 139, 250));
+            Speak(ans);
+        }
+
+        private void AddBubble(string who, string text, Color accent)
+        {
+            Border bubble = new Border
+            {
+                Background = BrushOf(Color.FromRgb(18, 20, 27)),
+                BorderBrush = BrushOf(Color.FromArgb(80, accent.R, accent.G, accent.B)),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(9),
+                Padding = new Thickness(9, 6, 9, 6),
+                Margin = new Thickness(0, 3, 0, 3)
+            };
+            StackPanel sp = new StackPanel();
+            sp.Children.Add(new TextBlock
+            {
+                Text = who,
+                FontFamily = new FontFamily("Consolas"),
+                FontSize = 11,
+                FontWeight = FontWeights.Bold,
+                Foreground = BrushOf(accent)
+            });
+            sp.Children.Add(new TextBlock
+            {
+                Text = text,
+                FontFamily = new FontFamily("Segoe UI"),
+                FontSize = 14,
+                Foreground = BrushOf(Color.FromRgb(210, 216, 228)),
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 3, 0, 0)
+            });
+            bubble.Child = sp;
+            _chatList.Children.Add(bubble);
+            _chatScroll.ScrollToEnd();
+        }
+
+        private void Speak(string text)
+        {
+            if (!_voiceOn) return;
+            try
+            {
+                if (_synth == null)
+                {
+                    System.Reflection.Assembly asm = System.Reflection.Assembly.LoadWithPartialName("System.Speech");
+                    if (asm == null) return;
+                    Type t = asm.GetType("System.Speech.Synthesis.SpeechSynthesizer");
+                    if (t == null) return;
+                    _synth = Activator.CreateInstance(t);
+                    t.InvokeMember("SetOutputToDefaultAudioDevice", System.Reflection.BindingFlags.InvokeMethod, null, _synth, null);
+                }
+                Type st = _synth.GetType();
+                st.InvokeMember("Speak", System.Reflection.BindingFlags.InvokeMethod, null, _synth, new object[] { text });
+            }
+            catch
+            {
+                // voice unavailable - silent fallback (chat text still works)
+            }
         }
     }
 
