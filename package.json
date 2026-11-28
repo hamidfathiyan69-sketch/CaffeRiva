@@ -1,17 +1,21 @@
 {
-  "name": "cafferiva-dish-orbit",
+  "name": "nulimitpy",
   "private": true,
-  "version": "1.0.0",
+  "version": "2.0.0",
+  "description": "NuLimitPy — Tactical Pipeline DSL, AST Code Analyzer & Real-Time Execution Trace Studio",
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
+    "dev:engine": "python3 engine/server.py --port 8765",
     "build": "tsc -b && vite build",
+    "build:exe": "python3 scripts/build_exe.py",
     "preview": "vite preview --host 0.0.0.0"
   },
   "dependencies": {
     "clsx": "^2.1.1",
     "gsap": "^3.14.2",
     "lucide-react": "^0.468.0",
+    "motion": "^12.38.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "tailwind-merge": "^2.6.0"

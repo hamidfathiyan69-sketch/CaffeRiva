@@ -1,0 +1,54 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "NuLimitPy: Build Pure Native C# WPF .EXE (Zero Browser)",
+      "type": "shell",
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-Command",
+        "$fw = Join-Path $env:WINDIR 'Microsoft.NET\\Framework64\\v4.0.30319'; if (!(Test-Path (Join-Path $fw 'csc.exe'))) { $fw = Join-Path $env:WINDIR 'Microsoft.NET\\Framework\\v4.0.30319' }; $csc = Join-Path $fw 'csc.exe'; $wpf = Join-Path $fw 'WPF'; New-Item -ItemType Directory -Force -Path release | Out-Null; & $csc /nologo /target:winexe /optimize+ /win32icon:assets\\nulimitpy.ico \"/r:$fw\\System.dll\" \"/r:$fw\\System.Core.dll\" \"/r:$fw\\System.Xaml.dll\" \"/r:$wpf\\WindowsBase.dll\" \"/r:$wpf\\PresentationCore.dll\" \"/r:$wpf\\PresentationFramework.dll\" /out:release\\NuLimitPy.exe native\\NuLimitPyStudio.cs; Copy-Item release\\NuLimitPy.exe .\\NuLimitPy.exe -Force; Write-Host '[OK] Built Pure Native C# WPF NuLimitPy.exe (Zero Browser)'"
+      ],
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "NuLimitPy: Build Production Web UI",
+      "type": "npm",
+      "script": "build",
+      "group": "build",
+      "problemMatcher": ["$tsc"]
+    },
+    {
+      "label": "NuLimitPy: Start Engine API Server (Port 8765)",
+      "type": "shell",
+      "command": "python",
+      "args": ["engine/server.py", "--port", "8765"],
+      "isBackground": true,
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated"
+      }
+    },
+    {
+      "label": "NuLimitPy: Start Vite Frontend Dev Server",
+      "type": "npm",
+      "script": "dev",
+      "isBackground": true,
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated"
+      }
+    }
+  ]
+}

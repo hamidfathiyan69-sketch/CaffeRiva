@@ -1,0 +1,21 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "NuLimitPy: Launch Desktop App",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/desktop_app.py",
+      "console": "integratedTerminal",
+      "preLaunchTask": "NuLimitPy: Build Production Web UI"
+    },
+    {
+      "name": "NuLimitPy: Debug Engine HTTP Server",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/engine/server.py",
+      "args": ["--port", "8765"],
+      "console": "integratedTerminal"
+    }
+  ]
+}

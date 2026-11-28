@@ -1,44 +1,69 @@
-# Caffè Riva — Dish Orbit Carousel
+# NuLimitPy v2.0 — Tactical Pipeline IDE & Execution Trace Studio
 
-A small React + TypeScript + Vite app featuring the GSAP-powered Dish Orbit menu carousel. The carousel supports scroll snapping, keyboard arrows, swipes, thumbnails, an ingredients/overview tab, and reduced-motion preferences.
+Telegram: **[https://t.me/NuLimit](https://t.me/NuLimit)**
 
-## Run locally
+**NuLimitPy** combines a zero-dependency functional pipeline DSL & AST interpreter (`engine/nulimitpy_engine.py`) with a 60fps interactive execution trace waterfall (`src/components/ui/agent-trace.tsx`) and an automated standalone desktop `.EXE` packaging pipeline for VS Code.
+
+---
+
+## ویژگی‌های کلیدی (Key Capabilities)
+
+- **NuLimitPy Engine (`engine/nulimitpy_engine.py`):**
+  - واژه‌شکن اختصاصی (`tokenize`)، تجزیه‌گر گرامری (`Parser` / AST)، تحلیل‌گر هوشمند کد ایستا (`analyze_ast`) و موتور اجرای زنجیره‌ای (`|>`).
+  - پردازش موازی چندرشته‌ای واقعی (`par_map`) با ثبت تایم‌لاین تک‌تک تردها در نمودار.
+  - تحمل خطا و تلاش مجدد خودکار (`retry_stage`) با نمایش نشانگر `×n` و نوار خطای قرمز در تریس.
+  - اسکن فایل‌های پروژه (`files`)، جستجوی عبارات باقاعده (`grep`)، آمار دقیق (`stats`)، جدول‌بندی (`table`) و هش امنیتی (`sha256`).
+- **رابط کاربری تاکتیکی و آنالیز تریس (`AgentTrace`):**
+  - تایم‌لاین تعاملی با قابلیت جابه‌جایی عقربه زمان (Scrubbing)، خط‌کش زمانی زیر-میلی‌ثانیه تا ثانیه، بازرس مرحله (Span Inspector)، نمایش درخت AST و زبان دوگانه (فارسی / انگلیسی).
+  - برندینگ بالای منو با عنوان **NuLimitPy** به همراه آیکون تلگرام سه‌بعدی برجسته با حاشیه نورپردازی ملایم متصل به `https://t.me/NuLimit`.
+- **آماده برای بیلد نهایی `.EXE` در VS Code:**
+  - تنظیمات کامل `.vscode/tasks.json` و `.vscode/launch.json` به همراه اسکریپت خودکار `scripts/build_exe.py` و `build_exe.bat`.
+
+---
+
+## اجرا در محیط توسعه (Run Locally in VS Code)
 
 ```bash
+# 1. Install frontend packages
 npm install
+
+# 2. Start Python NuLimitPy Engine API (Terminal 1)
+npm run dev:engine
+
+# 3. Start Vite UI Dev Server (Terminal 2)
 npm run dev
 ```
 
-Create an optimized production build with `npm run build`.
+---
 
-## Component and style paths
+## ساخت فایل اجرایی نهایی ویندوز (`NuLimitPy.exe`) در VS Code
 
-This repository uses the standard `src/` application layout:
+### روش ۱: میان‌بر مستقیم در VS Code
+پوشه پروژه را در **VS Code** باز کنید و کلیدهای **`Ctrl + Shift + B`** را فشار دهید. تسک پیش‌فرض (`NuLimitPy: Build Final .EXE (PyInstaller)`) به صورت خودکار:
+1. آیکون اختصاصی `assets/nulimitpy.ico` را تولید می‌کند؛
+2. رابط کاربری وب را با `npm run build` بیلد می‌گیرد؛
+3. موتور پایتون + رابط کاربری را با `PyInstaller` در یک فایل مستقل `release/NuLimitPy.exe` بسته‌بندی می‌کند.
 
-- `src/components/ui/dish-orbit-carousel.tsx` — reusable UI component
-- `src/data/dishes.ts` — demo menu data
-- `src/index.css` — Tailwind v4 import, theme tokens, and app styles
-- `components.json` — shadcn/ui aliases and generator settings
+### روش ۲: اجرای مستقیم از ترمینال
+```bash
+# Windows / Linux / macOS
+python scripts/build_exe.py
 
-The component alias is `@/components/ui/...`, configured in `tsconfig.app.json` and `vite.config.ts`. Keeping reusable primitives in `components/ui` (under `src` in this app) makes them easy for shadcn's generator and app code to discover, reuse, and extend. If starting from a root-level layout without `src`, point the shadcn `ui` alias at `@/components/ui` and create that folder before adding generated components; this matches the import convention used here.
-
-## shadcn, Tailwind, and TypeScript setup
-
-The repository is already configured for React, TypeScript, Tailwind CSS v4, and shadcn-style components. The relevant setup includes `components.json`, the `@/*` alias, `src/components/ui`, `src/lib/utils.ts`, and theme tokens in `src/index.css`.
-
-For a new project, the shadcn CLI can bootstrap a compatible app with `npx shadcn@latest init`; choose the Vite + TypeScript option and `src/components/ui` as the UI component directory. If integrating this component into an existing Vite project instead, install Tailwind v4 with `npm install tailwindcss @tailwindcss/vite`, add the Tailwind Vite plugin and `@import "tailwindcss";`, enable TypeScript with `npm install -D typescript @types/react @types/react-dom`, and configure the `@/*` alias in both TypeScript and Vite. This component's non-Tailwind layout styling is scoped to its `dsh-*` classes, while the surrounding demo uses Tailwind utilities.
-
-## Component usage
-
-```tsx
-import DishOrbitCarousel, { type Dish } from "@/components/ui/dish-orbit-carousel"
-
-<DishOrbitCarousel
-  dishes={dishes}
-  height="100svh"
-  loop
-  onChange={(index) => console.log("Selected dish:", index)}
-/>
+# Or on Windows CMD / PowerShell:
+.\build_exe.bat
 ```
 
-Provide each dish with a title, subtitle, image URL, rating, chef, description, likes, and accent color. Ingredients, kitchen, labels, and alt text are optional. The demo images are served by Unsplash; use your own licensed, locally hosted images in production.
+---
+
+## 📈 Tactical Crypto Trading Terminal (Native C#)
+
+از **نسخه ۲.۰** برنامه یک **ترمینال معاملاتی کامل** داخل همان `NuLimitPy.exe` خالص C# دارد (تب «ترمینال ترید» در نوار بالا):
+
+- **دیتای زنده کندل** از ۵ صرافی با failover خودکار: `Binance Vision → Binance → MEXC → Bybit → OKX` (REST + TLS 1.2، بدون هیچ کتابخانه خارجی)
+- **۱۰ نماد پرنوسان**: BTC، ETH، SOL، BNB، XRP، DOGE، ADA، AVAX، LINK، DOT × **۴ تایم‌فریم**: `1m / 5m / 15m / 1h`
+- **موتور سیگنال فیوچرز دوطرفه** (LONG / SHORT) با امتیاز −۱۰۰..+۱۰۰ از: پشته EMA(9/21/50)، MACD(12,26,9)، RSI(14)، استوکاستیک، بولینگر، الگوی کندل (Engulfing/Hammer/Shooting Star) و تأیید حجم
+- **خروجی دقیق معامله**: قیمت ورود، حد ضرر (مبتنی بر ATR)، سه حد سود TP1/TP2/TP3، لوریج پیشنهادی و plan اجرایی (درصد خروج در هر TP)
+- **چارت کندل‌استیک زنده** رسم‌شده مستقیم با WPF `DrawingContext` + EMAها + خطوط Entry/SL/TP + کراس‌هیر
+- **رادار تاکتیکی**: رتبه‌بندی بهترین فرصت‌ها با توافق چند‌تایم‌فریمی
+- **آلارم صوتی + فلش تسک‌بار** برای سیگنال‌های بالای ۷۰٪ اعتماد (کول‌داون ۱۵ دقیقه)
+- **ماشین‌حساب حجم پوزیشن و ریسک**: بالانس، درصد ریسک و لوریج → حجم پوزیشن، مارجین، حداکثر ضرر و مایع‌سازی تقریبی
