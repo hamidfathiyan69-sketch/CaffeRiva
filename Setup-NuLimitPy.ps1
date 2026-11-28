@@ -68,6 +68,7 @@ Get-Process -Name "NuLimitPy" -ErrorAction SilentlyContinue | Stop-Process -Forc
 Write-Host "======================================================================" -ForegroundColor DarkCyan
 Write-Host "  NuLimitPy v2.0 - Pure Native C# WPF Desktop .EXE Builder (Zero Web) " -ForegroundColor Cyan
 Write-Host "  Telegram: https://t.me/NuLimit                                      " -ForegroundColor Gray
+Write-Host "  Build Stamp : R3-FIX / 2026-11-28 (CS1061 PolyLineSegment patched)  " -ForegroundColor Yellow
 Write-Host "======================================================================" -ForegroundColor DarkCyan
 
 Write-Step "1/4" "Preparing NuLimitPy directory structure at: $ProjectRoot"
