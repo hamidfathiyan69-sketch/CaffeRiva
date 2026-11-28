@@ -58,6 +58,19 @@ class NuLimitRequestHandler(http.server.BaseHTTPRequestHandler):
             )
             return
 
+        if parsed.path in ("/api/wallpaper-4k.jpg", "/api/wallpaper-4k.png"):
+            name = "NuLimitPy-Wallpaper-4K.jpg" if parsed.path.endswith(".jpg") else "NuLimitPy-Wallpaper-4K.png"
+            wp_file = ROOT_DIR / "wallpaper" / name
+            if wp_file.is_file():
+                data = wp_file.read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", "image/png" if name.endswith(".png") else "image/jpeg")
+                self.send_header("Content-Disposition", 'inline; filename="' + name + '"')
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+                return
+
         if parsed.path == "/api/installer-ps1":
             ps1_file = ROOT_DIR / "Setup-NuLimitPy.ps1"
             if ps1_file.is_file():
