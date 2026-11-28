@@ -2505,7 +2505,9 @@ namespace NuLimitPy
                 }
                 if (pts.Count == 0) return;
                 ctx.BeginFigure(pts[0], false, false);
-                ctx.PolyLineSegment(pts, true, true);
+                // NOTE: StreamGeometryContext.PolyLineSegment does not exist on
+                // .NET Framework 4.x - emit LineTo per vertex instead.
+                for (int k = 1; k < pts.Count; k++) ctx.LineTo(pts[k], true, true);
             }
             g.Freeze();
             dc.DrawGeometry(null, MakePen(col, thick, false), g);

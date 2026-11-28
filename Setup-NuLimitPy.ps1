@@ -4449,7 +4449,9 @@ namespace NuLimitPy
                 }
                 if (pts.Count == 0) return;
                 ctx.BeginFigure(pts[0], false, false);
-                ctx.PolyLineSegment(pts, true, true);
+                // NOTE: StreamGeometryContext.PolyLineSegment does not exist on
+                // .NET Framework 4.x - emit LineTo per vertex instead.
+                for (int k = 1; k < pts.Count; k++) ctx.LineTo(pts[k], true, true);
             }
             g.Freeze();
             dc.DrawGeometry(null, MakePen(col, thick, false), g);
@@ -8020,158 +8022,6 @@ namespace NuLimitPy
             app.Run(win);
         }
     }
-}
-
-'@
-
-Write-ProjectFile 'src/index.css' @'
-@import "tailwindcss";
-
-@theme {
-  --font-sans: "Inter", "Vazirmatn", -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-
-  --color-background: #090a0d;
-  --color-foreground: #eceef3;
-
-  --color-card: #121317;
-  --color-card-foreground: #eceef3;
-
-  --color-muted: #1b1d24;
-  --color-muted-foreground: #7f8594;
-
-  --color-border: #232630;
-  --color-ring: #38bdf8;
-
-  --color-primary: #e4e7ee;
-  --color-primary-foreground: #0b0c10;
-
-  --color-destructive: #e55353;
-}
-
-:root {
-  color-scheme: dark;
-  font-family: var(--font-sans);
-  color: var(--color-foreground);
-  background-color: var(--color-background);
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}
-
-* {
-  box-sizing: border-box;
-}
-
-body {
-  margin: 0;
-  min-width: 320px;
-  background-color: #090a0d;
-  background-image:
-    radial-gradient(ellipse 80% 50% at 50% -15%, rgba(56, 189, 248, 0.06), transparent 70%),
-    radial-gradient(ellipse 60% 40% at 85% 0%, rgba(228, 231, 238, 0.03), transparent 65%);
-}
-
-/* Custom slim dark scrollbars */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-::-webkit-scrollbar-track {
-  background: #0d0e12;
-}
-::-webkit-scrollbar-thumb {
-  background: #272a35;
-  border-radius: 999px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: #383d4d;
-}
-
-/* 3D Embossed Telegram Badge with Subtle Ambient Border Illumination */
-.tg-3d-badge {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  background:
-    radial-gradient(circle at 28% 22%, rgba(125, 211, 252, 0.95) 0%, rgba(14, 165, 233, 0.92) 45%, rgba(3, 105, 161, 0.98) 100%);
-  border: 1px solid rgba(125, 211, 252, 0.34);
-  box-shadow:
-    /* Subtle outer glowing border halo ([[U+06A9]][[U+0645]][[U+200C]][[U+0631]][[U+0646]][[U+06AF]]) */
-    0 0 10px rgba(56, 189, 248, 0.22),
-    0 0 22px rgba(14, 165, 233, 0.09),
-    /* 3D physical extrusion & bevel */
-    0 3px 0 #075985,
-    0 6px 12px rgba(0, 0, 0, 0.65),
-    inset 0 1.5px 1px rgba(255, 255, 255, 0.42),
-    inset 0 -2px 3px rgba(7, 89, 133, 0.65);
-  transform: perspective(260px) rotateX(6deg) translateY(-1px);
-  transition:
-    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 220ms ease,
-    border-color 220ms ease;
-}
-
-.tg-3d-badge::before {
-  content: "";
-  position: absolute;
-  inset: -3px;
-  border-radius: 13px;
-  border: 1px solid rgba(56, 189, 248, 0.16);
-  box-shadow: 0 0 14px rgba(56, 189, 248, 0.12);
-  pointer-events: none;
-  transition: opacity 220ms ease, border-color 220ms ease;
-}
-
-.tg-3d-badge::after {
-  content: "";
-  position: absolute;
-  top: 2px;
-  left: 4px;
-  right: 4px;
-  height: 42%;
-  border-radius: 7px 7px 50% 50%;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0) 100%);
-  pointer-events: none;
-}
-
-.tg-3d-badge:hover {
-  transform: perspective(260px) rotateX(10deg) translateY(-2.5px) scale(1.04);
-  border-color: rgba(186, 230, 253, 0.55);
-  box-shadow:
-    0 0 14px rgba(56, 189, 248, 0.34),
-    0 0 28px rgba(14, 165, 233, 0.15),
-    0 4px 0 #075985,
-    0 9px 16px rgba(0, 0, 0, 0.72),
-    inset 0 1.5px 1.5px rgba(255, 255, 255, 0.52),
-    inset 0 -2px 3px rgba(7, 89, 133, 0.7);
-}
-
-.tg-3d-badge:active {
-  transform: perspective(260px) rotateX(2deg) translateY(1px);
-  box-shadow:
-    0 0 10px rgba(56, 189, 248, 0.25),
-    0 1px 0 #075985,
-    0 3px 6px rgba(0, 0, 0, 0.6),
-    inset 0 1px 1px rgba(255, 255, 255, 0.3);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    scroll-behavior: auto !important;
-  }
 }
 
 '@
