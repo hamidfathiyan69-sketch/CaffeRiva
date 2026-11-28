@@ -58,6 +58,26 @@ class NuLimitRequestHandler(http.server.BaseHTTPRequestHandler):
             )
             return
 
+        if parsed.path == "/wallpaper":
+            wp_url = "/api/wallpaper-4k.jpg"
+            html = (
+                "<!DOCTYPE html><html dir=\"rtl\"><head><meta charset=\"utf-8\">"
+                "<title>NuLimitPy 4K Wallpaper</title>"
+                "<style>body{margin:0;background:#0b0d12;color:#e4e7ee;font-family:Consolas,monospace;text-align:center}"
+                ".bar{padding:10px 16px;font-size:16px;color:#7dd3fc;background:#0d0f14}"
+                "img{width:100vw;height:auto;display:block;cursor:default}</style></head><body>"
+                "<div class=\"bar\">حالا روی خود عکس راست‌کلیک کن \u2192 «Set as desktop background» را بزن \u2014 تمام!</div>"
+                "<img src=\"" + wp_url + "\" alt=\"NuLimitPy 4K Wallpaper\">"
+                "</body></html>"
+            )
+            body = html.encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+
         if parsed.path in ("/api/wallpaper-4k.jpg", "/api/wallpaper-4k.png"):
             name = "NuLimitPy-Wallpaper-4K.jpg" if parsed.path.endswith(".jpg") else "NuLimitPy-Wallpaper-4K.png"
             wp_file = ROOT_DIR / "wallpaper" / name
