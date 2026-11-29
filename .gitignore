@@ -8,3 +8,11 @@ saynaide/
 node_modules/
 dist/
 *.tsbuildinfo
+
+# Local browser tooling and test artifacts.
+.cache/
+playwright-report/
+test-results/
+
+# Downloadable project archives (deliverables, not source).
+downloads/

@@ -1,0 +1,2380 @@
+/* Scoped tokens keep this shell independent of the host application's theme. */
+.dos {
+  --acc: hsl(var(--acc-h) 90% 52%);
+  --acc-soft: hsl(var(--acc-h) 90% 52% / 0.14);
+  --tb: #eef0f4d9;
+  --fly: #f6f7f9ed;
+  --win: #fafafb;
+  --bar: #f1f2f4;
+  --tx: #191a1d;
+  --tx2: #191a1d9e;
+  --tx3: #191a1d6b;
+  --bd: #00000017;
+  --bd2: #00000024;
+  --hv: #0000000d;
+  --hv2: #00000014;
+  --card: #ffffffb3;
+  --card2: #00000006;
+  --shadow: 0 24px 60px -12px #0005, 0 8px 18px -6px #0002;
+  color: var(--tx);
+  font-family: 'Segoe UI Variable Text', 'Segoe UI', Inter, ui-sans-serif, system-ui, sans-serif;
+  line-height: 1.5;
+  letter-spacing: 0.005em;
+}
+.dos[data-dark='1'] {
+  --acc: hsl(var(--acc-h) 95% 66%);
+  --acc-soft: hsl(var(--acc-h) 95% 66% / 0.16);
+  --tb: #18191dcc;
+  --fly: #222328ed;
+  --win: #1e1f23;
+  --bar: #26272c;
+  --tx: #f1f2f4;
+  --tx2: #f1f2f4a3;
+  --tx3: #f1f2f466;
+  --bd: #ffffff14;
+  --bd2: #ffffff24;
+  --hv: #ffffff0f;
+  --hv2: #ffffff1a;
+  --card: #ffffff0a;
+  --card2: #ffffff05;
+  --shadow: 0 30px 70px -10px #0009, 0 10px 24px -8px #0007;
+}
+.dos * {
+  box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: var(--hv2) transparent;
+}
+.dos button,
+.dos input,
+.dos textarea,
+.dos select {
+  font: inherit;
+  letter-spacing: inherit;
+}
+.dos button {
+  cursor: default;
+  transition:
+    background-color 0.12s,
+    opacity 0.12s,
+    box-shadow 0.12s;
+  flex-shrink: 0;
+}
+.dos button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.dos button:focus-visible,
+.dos input:focus-visible,
+.dos textarea:focus-visible,
+.dos select:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 2px;
+}
+.dos input,
+.dos textarea {
+  user-select: text;
+  min-width: 0;
+}
+.dos input::placeholder,
+.dos textarea::placeholder {
+  color: var(--tx3);
+}
+.dos h1,
+.dos h2,
+.dos h3,
+.dos p {
+  margin: 0;
+}
+.dos-app-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  overflow: hidden;
+  color: #fff;
+}
+.dos-icon-sheen {
+  position: absolute;
+  inset: 0 0 50%;
+  background: linear-gradient(#ffffff47, transparent);
+  pointer-events: none;
+}
+.dos-app-icon > span:last-child {
+  filter: drop-shadow(0 1px 1px #0003);
+  display: grid;
+  place-items: center;
+}
+.dos-avatar {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  border-radius: 50%;
+  color: #fff;
+  font-weight: 600;
+}
+.dos-start-glyph {
+  width: 24px;
+  height: 24px;
+  display: block;
+  position: relative;
+}
+.dos-start-glyph i {
+  position: absolute;
+  width: 15px;
+  height: 15px;
+  left: 1px;
+  top: 1px;
+  border-radius: 4px;
+  background: linear-gradient(135deg, hsl(var(--acc-h) 95% 70%), hsl(var(--acc-h) 90% 46%));
+  opacity: 0.55;
+}
+.dos-start-glyph i + i {
+  top: 8px;
+  left: 8px;
+  opacity: 1;
+}
+.dos-wallpaper {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.dos-wallpaper svg {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+}
+.dos-wallpaper-0 {
+  background: radial-gradient(120% 90% at 50% 60%, #dbe8ff, #c4d6f5 55%, #a9bfe6);
+}
+.dos-wallpaper-0.is-dark {
+  background: radial-gradient(120% 90% at 50% 60%, #0d1a3a, #070b18 60%, #04060c);
+}
+.dos-bloom-glow {
+  position: absolute;
+  inset: 0;
+  filter: blur(20px);
+  background: radial-gradient(30% 30% at 50% 56%, #ffffffa6, transparent 70%);
+}
+.is-dark .dos-bloom-glow {
+  background: radial-gradient(30% 30% at 50% 56%, #93c5fd59, transparent 70%);
+}
+.dos-wallpaper-1 {
+  background: #eef1f8;
+}
+.dos-wallpaper-1.is-dark {
+  background: #05070d;
+}
+.dos-wallpaper-1 > i {
+  position: absolute;
+  border-radius: 50%;
+  width: 70%;
+  height: 80%;
+  filter: blur(60px);
+  opacity: 0.6;
+  background: #c4b5fd;
+  left: -10%;
+  top: -20%;
+}
+.dos-wallpaper-1 > i:nth-child(2) {
+  left: auto;
+  right: -10%;
+  top: 10%;
+  background: #99f6e4;
+}
+.dos-wallpaper-1 > i:nth-child(3) {
+  left: 20%;
+  top: 60%;
+  background: #bfdbfe;
+}
+.dos-wallpaper-1.is-dark > i {
+  background: #6d28d9;
+  opacity: 0.5;
+}
+.dos-wallpaper-1.is-dark > i:nth-child(2) {
+  background: #0d9488;
+}
+.dos-wallpaper-1.is-dark > i:nth-child(3) {
+  background: #1d4ed8;
+}
+.dos-wallpaper-2 {
+  background: linear-gradient(#fff4e6, #fde1bf);
+}
+.dos-wallpaper-2.is-dark {
+  background: linear-gradient(#1a0f0a, #3b1d10);
+}
+.dos-wallpaper-3 {
+  background-color: #e9eaec;
+  background-image:
+    linear-gradient(#0000000d 1px, transparent 1px),
+    linear-gradient(90deg, #0000000d 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+.dos-wallpaper-3.is-dark {
+  background-color: #0b0c0f;
+  background-image:
+    linear-gradient(#ffffff0d 1px, transparent 1px),
+    linear-gradient(90deg, #ffffff0d 1px, transparent 1px);
+}
+.dos-wallpaper-3:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    50% 60% at 50% 40%,
+    hsl(var(--acc-h) 90% 60% / 0.22),
+    transparent 70%
+  );
+}
+.dos-desktop {
+  position: absolute;
+  inset: 0 0 48px;
+  outline: none;
+}
+.dos-desktop-icons {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  display: grid;
+  grid-auto-flow: column;
+  gap: 4px;
+  pointer-events: none;
+}
+.dos-desktop-icon {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 6px;
+  width: 80px;
+  padding: 8px 4px 6px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  pointer-events: auto;
+  animation: dos-icon 0.35s both;
+}
+.dos-desktop-icon:hover {
+  background: #ffffff0f;
+  border-color: #ffffff0a;
+}
+.dos-desktop-icon.is-selected {
+  background: #ffffff29;
+  border-color: #ffffff47;
+}
+.dos-desktop-icon > span:last-child {
+  max-width: 72px;
+  text-align: center;
+  font-size: 11.5px;
+  line-height: 1.25;
+  color: #16171a;
+  text-shadow:
+    0 0 2px #ffffffe6,
+    0 0 10px #ffffffb3;
+}
+.dos[data-dark='1'] .dos-desktop-icon > span:last-child {
+  color: white;
+  text-shadow:
+    0 1px 2px #0009,
+    0 0 8px #0004;
+}
+.dos-selection {
+  position: absolute;
+  border: 1px solid var(--acc);
+  background: var(--acc-soft);
+  pointer-events: none;
+  z-index: 1;
+}
+.dos-snap-preview {
+  position: absolute;
+  top: 6px;
+  border: 1px solid #ffffff59;
+  border-radius: 10px;
+  background: #ffffff1f;
+  backdrop-filter: blur(18px);
+  box-shadow: 0 10px 40px #0004;
+  pointer-events: none;
+  transition: all 0.15s;
+  z-index: 2;
+}
+.dos-window {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--bd);
+  border-radius: 8px;
+  background: var(--win);
+  box-shadow: 0 8px 24px -8px #0005;
+  animation: dos-open 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition:
+    left 0.18s,
+    top 0.18s,
+    width 0.18s,
+    height 0.18s;
+  outline: none;
+}
+.dos-window[data-moving='true'] {
+  transition: none;
+  user-select: none;
+}
+.dos-window.is-focused {
+  border-color: var(--bd2);
+  box-shadow: var(--shadow);
+}
+.dos-window.is-tiled {
+  border-radius: 0;
+}
+.dos-titlebar {
+  display: flex;
+  align-items: center;
+  height: 40px;
+  flex-shrink: 0;
+  background: var(--bar);
+  border-radius: 7px 7px 0 0;
+  touch-action: none;
+}
+.is-tiled .dos-titlebar {
+  border-radius: 0;
+}
+.dos-window-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-left: 12px;
+  flex: 1;
+  min-width: 0;
+  opacity: 0.55;
+  font-size: 12px;
+}
+.is-focused .dos-window-title {
+  opacity: 1;
+}
+.dos-window-title > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dos-caption-buttons {
+  display: flex;
+  height: 100%;
+}
+.dos-caption-buttons button {
+  width: 46px;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  border: 0;
+  color: var(--tx);
+}
+.dos-caption-buttons button:hover {
+  background: var(--hv2);
+}
+.dos-caption-buttons .dos-close {
+  border-radius: 0 7px 0 0;
+}
+.dos-caption-buttons .dos-close:hover {
+  background: #c42b1c;
+  color: white;
+}
+.dos-window-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  container-type: inline-size;
+  border-radius: 0 0 7px 7px;
+}
+.dos-resize {
+  position: absolute;
+  z-index: 5;
+  touch-action: none;
+}
+.dos-resize-n,
+.dos-resize-s {
+  left: 8px;
+  right: 8px;
+  height: 6px;
+}
+.dos-resize-n {
+  top: -3px;
+  cursor: n-resize;
+}
+.dos-resize-s {
+  bottom: -3px;
+  cursor: s-resize;
+}
+.dos-resize-e,
+.dos-resize-w {
+  top: 8px;
+  bottom: 8px;
+  width: 6px;
+}
+.dos-resize-e {
+  right: -3px;
+  cursor: e-resize;
+}
+.dos-resize-w {
+  left: -3px;
+  cursor: w-resize;
+}
+.dos-resize-ne,
+.dos-resize-nw,
+.dos-resize-se,
+.dos-resize-sw {
+  width: 12px;
+  height: 12px;
+}
+.dos-resize-ne {
+  right: -3px;
+  top: -3px;
+  cursor: ne-resize;
+}
+.dos-resize-nw {
+  left: -3px;
+  top: -3px;
+  cursor: nw-resize;
+}
+.dos-resize-se {
+  right: -3px;
+  bottom: -3px;
+  cursor: se-resize;
+}
+.dos-resize-sw {
+  left: -3px;
+  bottom: -3px;
+  cursor: sw-resize;
+}
+.dos-taskbar {
+  position: absolute;
+  inset: auto 0 0;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  border-top: 1px solid var(--bd);
+  background: var(--tb);
+  backdrop-filter: blur(32px);
+  z-index: 9600;
+}
+.dos-system-status {
+  position: absolute;
+  left: 20px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.dos-system-status > i {
+  width: 7px;
+  height: 7px;
+  background: #10b981;
+  border-radius: 50%;
+  box-shadow: 0 0 10px #10b98144;
+}
+.dos-system-status strong,
+.dos-system-status small {
+  display: block;
+  font-weight: 400;
+  line-height: 1.35;
+}
+.dos-system-status strong {
+  font-size: 12px;
+}
+.dos-system-status small {
+  font-size: 10px;
+  color: var(--tx2);
+}
+.dos-taskbar-apps {
+  display: flex;
+  height: 100%;
+  align-items: center;
+  gap: 3px;
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.dos-taskbar-apps.is-left {
+  left: 8px;
+  transform: none;
+}
+.dos-tb-button {
+  display: grid;
+  position: relative;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--tx);
+}
+.dos-tb-button:hover,
+.dos-tb-button.is-active {
+  background: var(--hv2);
+}
+.dos-tb-button:active > .dos-app-icon {
+  transform: scale(0.9);
+}
+.dos-tb-button > i {
+  position: absolute;
+  bottom: 2px;
+  width: 6px;
+  height: 3px;
+  border-radius: 4px;
+  background: var(--tx3);
+}
+.dos-tb-button > i.is-focused {
+  width: 16px;
+  background: var(--acc);
+}
+.dos-taskbar-search {
+  height: 33px;
+  width: 174px;
+  padding: 0 12px;
+  margin: 0 5px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  border: 1px solid var(--bd2);
+  border-radius: 99px;
+  background: var(--card);
+  color: var(--tx3);
+  font-size: 12px !important;
+  text-align: left;
+}
+.dos-system-tray {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-right: 9px;
+  height: 100%;
+}
+.dos-system-tray > button {
+  height: 38px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--tx);
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.dos-system-tray > button:hover,
+.dos-system-tray > button.is-active {
+  background: var(--hv);
+}
+.dos-tray-network {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.dos-system-tray > .dos-clock {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  flex-direction: column;
+  gap: 0;
+  line-height: 1.35;
+  font-size: 12px;
+  padding-left: 6px;
+}
+.dos-clock small {
+  font-size: 11px;
+}
+.dos-clock:has(b) {
+  padding-right: 32px;
+}
+.dos-clock b {
+  position: absolute;
+  right: 7px;
+  top: 11px;
+  background: var(--acc);
+  color: white;
+  font-size: 9px;
+  padding: 0 5px;
+  border-radius: 20px;
+  min-width: 16px;
+}
+.dos-flyout {
+  border: 1px solid var(--bd2);
+  border-radius: 10px;
+  background: var(--fly);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(32px);
+  animation: dos-fly 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.dos-start-menu {
+  position: absolute;
+  z-index: 9700;
+  bottom: 58px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(600px, calc(100% - 16px));
+  height: min(600px, calc(100% - 70px));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.dos-start-menu.is-left {
+  left: 8px;
+  transform: none;
+}
+.dos-start-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+  height: 36px;
+  margin: 26px 28px 8px;
+  border: 1px solid var(--bd2);
+  border-bottom-color: var(--acc);
+  border-radius: 99px;
+  background: var(--card);
+  padding: 0 14px;
+  color: var(--tx2);
+}
+.dos-start-search input {
+  flex: 1;
+  background: transparent;
+  border: 0;
+  outline: none;
+  color: var(--tx);
+  font-size: 12px;
+}
+.dos-start-content {
+  padding: 18px 28px;
+  overflow: auto;
+  flex: 1;
+  min-height: 0;
+}
+.dos-start-content h2,
+.dos-notifications h2,
+.dos-calendar h2 {
+  font-size: 12.5px;
+  font-weight: 600;
+  margin-bottom: 9px;
+}
+.dos-pinned-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+}
+.dos-pinned-grid button {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 9px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--tx);
+  padding: 12px 2px;
+}
+.dos-pinned-grid button:hover,
+.dos-recommended button:hover,
+.dos-search-results button:hover {
+  background: var(--hv2);
+}
+.dos-pinned-grid button > span:last-child {
+  max-width: 100%;
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dos-recommended-title {
+  margin-top: 24px !important;
+}
+.dos-recommended {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+.dos-recommended button,
+.dos-search-results button {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  color: var(--tx);
+  border-radius: 6px;
+  padding: 10px;
+  min-width: 0;
+}
+.dos-recommended button > span:last-child,
+.dos-search-results button > span:last-child {
+  min-width: 0;
+}
+.dos-recommended strong,
+.dos-search-results strong {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+}
+.dos-recommended small,
+.dos-search-results small {
+  display: block;
+  font-size: 10.5px;
+  color: var(--tx2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dos-search-results {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.dos-search-results button:first-child {
+  background: var(--hv);
+}
+.dos-start-menu > footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-top: 1px solid var(--bd);
+  background: var(--card2);
+  padding: 12px 28px;
+  flex-shrink: 0;
+}
+.dos-start-menu > footer > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.dos-start-menu > footer strong {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+}
+.dos-start-menu > footer small {
+  display: block;
+  color: var(--tx2);
+  font-size: 11px;
+}
+.dos-start-menu > footer button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--tx);
+}
+.dos-start-menu > footer button:hover {
+  background: var(--hv2);
+}
+.dos-quick-settings {
+  position: absolute;
+  bottom: 58px;
+  right: 8px;
+  z-index: 9700;
+  width: min(360px, calc(100% - 16px));
+  overflow: hidden;
+}
+.dos-quick-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 15px 12px;
+  padding: 20px;
+}
+.dos-quick-grid > div {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 6px;
+}
+.dos-quick-grid button {
+  height: 46px;
+  width: 100%;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--bd2);
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--tx);
+}
+.dos-quick-grid button[aria-pressed='true'] {
+  background: var(--acc);
+  color: white;
+  border-color: transparent;
+}
+.dos-quick-grid > div > span {
+  font-size: 11.5px;
+}
+.dos-sliders {
+  padding: 0 20px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 17px;
+}
+.dos-sliders label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.dos-sliders input {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--acc);
+  height: 4px;
+}
+.dos-sliders label > span {
+  width: 23px;
+  text-align: right;
+  color: var(--tx2);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.dos-quick-settings > footer {
+  border-top: 1px solid var(--bd);
+  padding: 14px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--card2);
+}
+.dos-quick-settings > footer > span {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 12px;
+}
+.dos-quick-settings > footer small {
+  color: var(--tx2);
+  font-size: 11px;
+}
+.dos-calendar-panel {
+  position: absolute;
+  bottom: 58px;
+  right: 8px;
+  z-index: 9700;
+  width: min(360px, calc(100% - 16px));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: calc(100% - 70px);
+  overflow: auto;
+}
+.dos-notifications > header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 16px 0;
+}
+.dos-notifications h2 {
+  margin: 0;
+}
+.dos-notifications > header button {
+  border: 0;
+  background: transparent;
+  font-size: 11px;
+  color: var(--tx2);
+}
+.dos-notifications > div {
+  max-height: 200px;
+  overflow: auto;
+  padding: 12px 8px;
+}
+.dos-notifications > div > p {
+  padding: 12px;
+  text-align: center;
+  color: var(--tx2);
+  font-size: 12px;
+}
+.dos-notification {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--bd);
+  border-radius: 8px;
+  background: var(--card);
+  text-align: left;
+  color: var(--tx);
+  margin-bottom: 4px;
+}
+.dos-notification strong,
+.dos-notification small,
+.dos-notification time {
+  display: block;
+}
+.dos-notification strong {
+  font-size: 12px;
+  font-weight: 500;
+}
+.dos-notification small {
+  font-size: 11px;
+  color: var(--tx2);
+}
+.dos-notification time {
+  font-size: 10px;
+  color: var(--tx3);
+  margin-top: 4px;
+}
+.dos-calendar {
+  padding: 16px;
+}
+.dos-calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  text-align: center;
+  font-size: 12px;
+}
+.dos-calendar-grid small {
+  color: var(--tx3);
+  padding: 0 0 5px;
+}
+.dos-calendar-grid > span {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin: auto;
+  border-radius: 50%;
+}
+.dos-calendar-grid .is-today {
+  background: var(--acc);
+  color: white;
+  font-weight: 600;
+}
+.dos-context-menu {
+  position: absolute;
+  z-index: 9000;
+  width: 210px;
+  padding: 4px;
+}
+.dos-context-menu > button {
+  border: 0;
+  border-radius: 6px;
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  padding: 8px 12px;
+  text-align: left;
+  font-size: 12px;
+  background: transparent;
+  color: var(--tx);
+}
+.dos-context-menu > button:hover {
+  background: var(--hv2);
+}
+.dos-context-menu small {
+  color: var(--tx3);
+}
+.dos-context-menu > button:nth-child(4) {
+  margin-top: 5px;
+  border-top: 1px solid var(--bd);
+  border-radius: 0 0 6px 6px;
+}
+.dos-toasts {
+  position: absolute;
+  bottom: 12px;
+  right: 12px;
+  z-index: 9500;
+  width: min(340px, calc(100% - 24px));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+.dos-toast {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--bd2);
+  border-radius: 10px;
+  backdrop-filter: blur(24px);
+  background: var(--fly);
+  box-shadow: var(--shadow);
+  pointer-events: auto;
+  animation: dos-toast 0.25s ease-out;
+}
+.dos-toast-bell {
+  padding: 7px;
+  background: var(--hv2);
+  border-radius: 8px;
+}
+.dos-toast-content {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  color: var(--tx);
+  border: 0;
+  background: transparent;
+}
+.dos-toast-content small {
+  display: block;
+  color: var(--tx3);
+  font-size: 10px;
+}
+.dos-toast-content strong {
+  display: block;
+  font-weight: 600;
+  font-size: 12px;
+  margin: 2px 0;
+}
+.dos-toast-content p {
+  font-size: 11px;
+  color: var(--tx2);
+}
+.dos-toast-dismiss {
+  border: 0;
+  background: transparent;
+  color: var(--tx2);
+  padding: 3px;
+}
+.dos-hover-preview {
+  position: absolute;
+  z-index: 9800;
+  bottom: 58px;
+  width: 240px;
+  padding: 8px;
+}
+.dos-hover-preview > header {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 2px 3px 9px;
+}
+.dos-hover-preview > header strong {
+  font-size: 11.5px;
+  font-weight: 400;
+  flex: 1;
+}
+.dos-hover-preview > header button {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--tx2);
+}
+.dos-hover-preview > header button:hover {
+  background: #c42b1c;
+  color: white;
+}
+.dos-preview-image {
+  width: 100%;
+  border: 1px solid var(--bd);
+  border-radius: 6px;
+  background: var(--win);
+  color: var(--tx2);
+}
+.dos-preview-image > div {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 155px;
+  min-height: 100px;
+  padding: 15px;
+}
+.dos-preview-image span {
+  font-size: 11px;
+}
+.dos-preview-image small {
+  font-size: 9px;
+  color: var(--tx3);
+}
+.dos-brightness,
+.dos-night {
+  position: absolute;
+  inset: 0;
+  z-index: 9900;
+  pointer-events: none;
+  transition: opacity 0.3s;
+}
+.dos-brightness {
+  background: black;
+}
+.dos-night {
+  background: #ff8a1f;
+  mix-blend-mode: multiply;
+}
+.dos-lock-screen {
+  position: absolute;
+  inset: 0;
+  z-index: 9950;
+  border: 0;
+  overflow: hidden;
+  background: #070b18;
+  color: white;
+  transition: transform 0.42s cubic-bezier(0.6, 0, 0.3, 1);
+}
+.dos-lock-screen.is-unlocking {
+  transform: translateY(-100%);
+}
+.dos-lock-content {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  height: 100%;
+  padding-top: 9%;
+  background: #0003;
+  text-shadow: 0 2px 18px #0005;
+}
+.dos-lock-content > p {
+  font-size: 20px;
+}
+.dos-lock-content > time {
+  font-size: clamp(60px, 10vw, 110px);
+  line-height: 1.15;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+}
+.dos-lock-content > div {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 13px;
+  margin-top: auto;
+  margin-bottom: 50px;
+}
+.dos-lock-content strong {
+  font-size: 18px;
+  font-weight: 500;
+}
+.dos-lock-content > div > span:not(.dos-avatar) {
+  padding: 6px 16px;
+  border-radius: 99px;
+  background: #ffffff26;
+  font-size: 12px;
+}
+.dos-lock-content small {
+  font-size: 10px;
+  color: #ffffff70;
+}
+/* App surfaces. Container queries respond to a window's width, not the page. */
+.dos-app-padding {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+}
+.dos-app-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+.dos-app-header h1,
+.dos-settings h1 {
+  font-size: 20px;
+  line-height: 1.4;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.dos-app-header p {
+  font-size: 12px;
+  color: var(--tx2);
+  margin-top: 3px;
+}
+.dos-live {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  border: 1px solid var(--bd);
+  padding: 4px 10px;
+  border-radius: 99px;
+  white-space: nowrap;
+}
+.dos-live i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #10b981;
+  animation: dos-pulse 1.4s infinite;
+}
+.dos-card {
+  border: 1px solid var(--bd);
+  border-radius: 8px;
+  background: var(--card);
+}
+.dos-card small {
+  color: var(--tx2);
+  font-size: 11.5px;
+}
+.dos-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+}
+.dos-kpi {
+  padding: 14px;
+}
+.dos-kpi > div {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 3px;
+}
+.dos-kpi strong {
+  font-size: 20px;
+  letter-spacing: -0.02em;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.dos-kpi > span {
+  display: block;
+  font-size: 11px;
+  margin-top: 4px;
+  font-weight: 500;
+}
+.is-positive {
+  color: #22b573;
+}
+.is-negative {
+  color: #f06565;
+}
+.dos-chart {
+  padding: 16px;
+}
+.dos-chart > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.dos-chart strong {
+  font-size: 12px;
+  font-weight: 500;
+}
+.dos-chart > svg {
+  width: 100%;
+  height: 170px;
+  overflow: visible;
+}
+.dos-chart > footer {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 12px;
+  color: var(--tx3);
+  font-size: 9px;
+}
+.dos-segmented {
+  display: flex;
+  padding: 2px;
+  border: 1px solid var(--bd2);
+  border-radius: 7px;
+  background: var(--card2);
+}
+.dos-segmented button {
+  border: 0;
+  border-radius: 5px;
+  padding: 4px 10px;
+  font-size: 11px;
+  text-transform: capitalize;
+  background: transparent;
+  color: var(--tx2);
+}
+.dos-segmented button[aria-pressed='true'] {
+  background: var(--win);
+  box-shadow:
+    0 1px 3px #0002,
+    0 0 0 1px var(--bd);
+  color: var(--tx);
+  font-weight: 500;
+}
+.dos-table {
+  overflow: hidden;
+}
+.dos-table > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  font-size: 12px;
+}
+.dos-table > div + div {
+  border-top: 1px solid var(--bd);
+}
+.dos-table > div > span:first-child {
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.dos-table > div > span:nth-child(2) {
+  width: 64px;
+  text-align: right;
+  color: var(--tx2);
+}
+.dos-table > div > span:last-child {
+  width: 48px;
+  text-align: right;
+}
+.dos-agents {
+  display: flex;
+  height: 100%;
+  min-height: 280px;
+}
+.dos-agent-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 180px;
+  flex-shrink: 0;
+  border-right: 1px solid var(--bd);
+  padding: 8px;
+  background: var(--card2);
+}
+.dos-section-label {
+  padding: 8px 8px 4px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--tx3);
+}
+.dos-agent-sidebar > button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--tx);
+  text-align: left;
+  min-width: 0;
+}
+.dos-agent-sidebar > button:hover {
+  background: var(--hv);
+}
+.dos-agent-sidebar > button.is-active {
+  background: var(--hv2);
+}
+.dos-agent-avatar {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  color: white;
+}
+.dos-agent-sidebar strong {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.dos-agent-sidebar small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--tx2);
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+.dos-agent-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.dos-agent-main > header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--bd);
+  flex-shrink: 0;
+  height: 41px;
+}
+.dos-agent-main > header strong {
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.dos-online {
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: var(--acc-soft);
+  color: var(--acc);
+  font-size: 10px;
+  letter-spacing: 0.03em;
+}
+.dos-demo-label {
+  margin-left: auto;
+  text-transform: uppercase;
+  font-size: 8px;
+  letter-spacing: 0.1em;
+  color: var(--tx3);
+  opacity: 0.7;
+}
+.dos-agent-mobile {
+  display: none;
+  position: relative;
+}
+.dos-agent-mobile select {
+  appearance: none;
+  background: transparent;
+  border: 0;
+  padding-right: 16px;
+  color: var(--tx);
+  font-size: 12px;
+}
+.dos-agent-mobile svg {
+  position: absolute;
+  right: 0;
+  top: 4px;
+  pointer-events: none;
+}
+.dos-agent-mobile option {
+  color: var(--tx);
+  background: var(--win);
+}
+.dos-messages {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  gap: 16px;
+  overflow: auto;
+  padding: 17px 16px;
+  font-size: 12.5px;
+  line-height: 1.65;
+  user-select: text;
+}
+.dos-message {
+  max-width: 94%;
+  flex-shrink: 0;
+  overflow-wrap: anywhere;
+}
+.dos-message.is-user {
+  max-width: 80%;
+  align-self: flex-end;
+  background: var(--acc);
+  color: white;
+  border-radius: 12px 12px 4px 12px;
+  padding: 8px 14px;
+}
+.dos-message-bullet {
+  display: flex;
+  gap: 8px;
+  padding-left: 4px;
+  margin: 3px 0;
+}
+.dos-message-bullet i {
+  width: 4px;
+  height: 4px;
+  flex-shrink: 0;
+  margin-top: 9px;
+  border-radius: 50%;
+  background: var(--acc);
+}
+.dos-thinking {
+  color: var(--tx2);
+  animation: dos-pulse 1.3s infinite;
+}
+.dos-caret {
+  display: inline-block;
+  width: 2px;
+  height: 14px;
+  margin-left: 3px;
+  vertical-align: middle;
+  background: var(--acc);
+  animation: dos-blink 1s steps(1) infinite;
+}
+.dos-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 16px;
+  flex-shrink: 0;
+}
+.dos-suggestions button {
+  border: 1px solid var(--bd2);
+  border-radius: 99px;
+  padding: 4px 10px;
+  background: transparent;
+  color: var(--tx);
+  font-size: 11px;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.dos-suggestions button:hover {
+  background: var(--hv);
+}
+.dos-chat-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  margin: 4px 12px 12px;
+  border: 1px solid var(--bd2);
+  border-radius: 10px;
+  background: var(--card);
+  flex-shrink: 0;
+}
+.dos-chat-form input {
+  width: 100%;
+  flex: 1;
+  outline: none;
+  border: 0;
+  background: transparent;
+  font-size: 12px;
+  color: var(--tx);
+  height: 27px;
+}
+.dos-chat-form button {
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 7px;
+  background: var(--acc);
+  color: white;
+  width: 28px;
+  height: 28px;
+}
+.dos-chat-form:focus-within {
+  border-color: var(--acc);
+}
+.dos-revenue-top {
+  display: flex;
+  gap: 12px;
+}
+.dos-revenue-total {
+  padding: 16px;
+  flex: 1.6;
+}
+.dos-mrr {
+  font-size: 32px;
+  letter-spacing: -0.03em;
+  font-weight: 600;
+  margin-top: 4px;
+  white-space: nowrap;
+}
+.dos-mrr span {
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.dos-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  height: 132px;
+  margin-top: 8px;
+}
+.dos-bars > div {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 6px;
+}
+.dos-bars i {
+  display: block;
+  width: 100%;
+  border-radius: 3px 3px 0 0;
+  background: var(--acc);
+  animation: dos-bar 0.7s ease-out;
+  transform-origin: bottom;
+}
+.dos-bars span {
+  font-size: 9px;
+  color: var(--tx3);
+}
+.dos-plan-card {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 16px;
+  flex: 1;
+  padding: 16px;
+}
+.dos-donut {
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  background: conic-gradient(
+    var(--acc) 0% 57%,
+    transparent 57% 58%,
+    hsl(var(--acc-h) 70% 72%) 58% 84%,
+    transparent 84% 85%,
+    var(--bd2) 85% 99%,
+    transparent 99%
+  );
+  display: grid;
+  place-items: center;
+}
+.dos-donut > div {
+  width: 91px;
+  height: 91px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  background: var(--win);
+}
+.dos-donut strong {
+  font-size: 19px;
+  font-weight: 500;
+}
+.dos-donut small {
+  font-size: 9px;
+}
+.dos-plan-legend {
+  display: flex;
+  gap: 10px;
+  font-size: 10px;
+}
+.dos-plan-legend span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.dos-plan-legend i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--acc);
+}
+.dos-plan-legend span:nth-child(2) i {
+  opacity: 0.5;
+}
+.dos-plan-legend span:nth-child(3) i {
+  background: var(--bd2);
+}
+.dos-payments {
+  overflow: hidden;
+}
+.dos-payments > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+}
+.dos-payments > div + div {
+  border-top: 1px solid var(--bd);
+}
+.dos-payments > div > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+.dos-payments strong {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+}
+.dos-payments small {
+  display: block;
+  font-size: 11px;
+}
+.dos-payments b {
+  font-size: 12px;
+  font-weight: 500;
+}
+.dos-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--acc);
+  color: white;
+  padding: 6px 13px;
+  font-size: 12px !important;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.dos-primary:not(:disabled):hover {
+  filter: brightness(1.1);
+}
+.dos-deploys {
+  height: 100%;
+  min-height: 360px;
+}
+.dos-build-steps {
+  padding: 12px;
+}
+.dos-build-steps > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 8px;
+}
+.dos-build-steps > div > span {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--hv);
+}
+.dos-build-steps > div > span.is-done {
+  background: #16a34a;
+  color: white;
+}
+.dos-build-steps > div > span.is-running {
+  background: var(--acc-soft);
+  color: var(--acc);
+}
+.dos-build-steps i {
+  width: 6px;
+  height: 6px;
+  background: var(--tx3);
+  border-radius: 50%;
+}
+.dos-build-steps strong {
+  flex: 1;
+  font-weight: 400;
+  font-size: 12px;
+}
+.dos-build-steps small {
+  color: var(--tx3);
+  font-size: 10px;
+}
+.dos-build-log {
+  flex: 1;
+  min-height: 80px;
+  overflow: auto;
+  background: #0c0d10;
+  border-radius: 8px;
+  padding: 12px;
+  font:
+    11px/1.8 ui-monospace,
+    monospace;
+  color: #b7bcc6;
+  user-select: text;
+}
+.dos-build-log > span {
+  color: #666d7b;
+}
+.dos-helpdesk {
+  display: flex;
+  height: 100%;
+  min-height: 340px;
+}
+.dos-helpdesk > aside {
+  width: 44%;
+  min-width: 220px;
+  border-right: 1px solid var(--bd);
+  display: flex;
+  flex-direction: column;
+}
+.dos-helpdesk nav {
+  display: flex;
+  gap: 2px;
+  padding: 8px;
+  border-bottom: 1px solid var(--bd);
+}
+.dos-helpdesk nav > button {
+  padding: 4px 9px;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  font-size: 11px;
+  color: var(--tx2);
+}
+.dos-helpdesk nav > button[aria-pressed='true'] {
+  background: var(--hv2);
+  color: var(--tx);
+  font-weight: 500;
+}
+.dos-helpdesk nav > button span {
+  opacity: 0.6;
+  margin-left: 3px;
+}
+.dos-ticket-list {
+  overflow: auto;
+  flex: 1;
+}
+.dos-ticket-list > button {
+  display: block;
+  position: relative;
+  width: 100%;
+  padding: 12px 14px;
+  text-align: left;
+  border: 0;
+  border-bottom: 1px solid var(--bd);
+  background: transparent;
+  color: var(--tx);
+  min-width: 0;
+}
+.dos-ticket-list > button:hover {
+  background: var(--hv);
+}
+.dos-ticket-list > button.is-active {
+  background: var(--acc-soft);
+}
+.dos-ticket-list > button.is-active:before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 12px;
+  bottom: 12px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--acc);
+}
+.dos-ticket-list small {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10px;
+  color: var(--tx2);
+}
+.dos-ticket-list strong {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  margin-top: 4px;
+  font-weight: 500;
+}
+.dos-ticket-list b {
+  display: block;
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--tx3);
+  margin-top: 6px;
+}
+.dos-ticket-list b[data-priority='Urgent'] {
+  color: #f06565;
+}
+.dos-ticket-list b[data-priority='High'] {
+  color: #f08b40;
+}
+.dos-helpdesk > section {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+  padding: 16px;
+}
+.dos-helpdesk > section > small {
+  font-size: 10px;
+  color: var(--tx2);
+}
+.dos-helpdesk h2 {
+  font-size: 15px;
+  font-weight: 600;
+  margin-top: 5px;
+  line-height: 1.4;
+}
+.dos-helpdesk section > .dos-card {
+  margin-top: 12px;
+  padding: 12px;
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--tx2);
+}
+.dos-helpdesk form {
+  margin-top: auto;
+  padding-top: 14px;
+}
+.dos-helpdesk textarea {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--bd2);
+  border-radius: 8px 8px 0 0;
+  background: var(--card);
+  padding: 12px;
+  resize: vertical;
+  max-height: 180px;
+  min-height: 70px;
+  color: var(--tx);
+  font-size: 12px;
+  line-height: 1.65;
+}
+.dos-helpdesk form > footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px;
+  border: 1px solid var(--bd2);
+  border-top: 0;
+  border-radius: 0 0 8px 8px;
+  background: var(--card);
+}
+.dos-helpdesk form > footer > button:first-child {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  color: var(--acc);
+  border: 0;
+  background: transparent;
+  font-size: 11px;
+}
+.dos-helpdesk form > footer > .dos-primary {
+  font-size: 10px !important;
+  padding: 5px 8px;
+}
+.dos-fine-print {
+  font-size: 9px;
+  color: var(--tx3);
+  margin-top: 8px !important;
+  text-align: center;
+}
+.dos-terminal {
+  height: 100%;
+  overflow: auto;
+  cursor: text;
+  background: #0c0d10;
+  padding: 16px;
+  font:
+    12px/1.7 ui-monospace,
+    SFMono-Regular,
+    Consolas,
+    monospace;
+  color: #d6d9df;
+  user-select: text;
+}
+.dos-terminal > div {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.dos-terminal > div > span,
+.dos-terminal label {
+  color: #34d399;
+}
+.dos-terminal form {
+  display: flex;
+  gap: 7px;
+}
+.dos-terminal label {
+  white-space: pre;
+}
+.dos-terminal input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: 0;
+  color: #d6d9df;
+  outline: none;
+  caret-color: #34d399;
+}
+.dos-settings {
+  display: flex;
+  height: 100%;
+}
+.dos-settings > aside {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px;
+  width: 170px;
+  flex-shrink: 0;
+}
+.dos-settings > aside > button {
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--tx);
+  text-align: left;
+  padding: 8px 12px;
+  position: relative;
+  font-size: 12px;
+}
+.dos-settings > aside > button:hover {
+  background: var(--hv);
+}
+.dos-settings > aside > button.is-active {
+  background: var(--hv2);
+}
+.dos-settings > aside > button.is-active:before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 10px;
+  height: 16px;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--acc);
+}
+.dos-settings > section {
+  padding: 20px;
+  overflow: auto;
+  min-width: 0;
+  flex: 1;
+}
+.dos-settings h1 {
+  margin-bottom: 16px;
+}
+.dos-settings h3 {
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.dos-settings section > .dos-card {
+  padding: 16px;
+  margin-bottom: 12px;
+}
+.dos-wallpaper-options {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+.dos-wallpaper-options > button {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  text-align: left;
+  border: 0;
+  background: transparent;
+}
+.dos-wallpaper-options > button > span {
+  position: relative;
+  width: 100%;
+  height: 62px;
+  overflow: hidden;
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px var(--bd2);
+}
+.dos-wallpaper-options > button[aria-pressed='true'] > span {
+  box-shadow: 0 0 0 2px var(--acc);
+}
+.dos-wallpaper-options small {
+  font-size: 10px;
+}
+.dos-setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.dos-setting-row small {
+  display: block;
+  margin-top: 3px;
+  font-size: 10px;
+}
+.dos-accents {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+.dos-accents > button {
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 6px;
+}
+.dos-accents > button[aria-pressed='true'] {
+  outline: 2px solid var(--acc);
+  outline-offset: 3px;
+}
+.dos-about {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.dos-about p {
+  color: var(--tx2);
+  font-size: 12px;
+  margin: 4px 0;
+}
+.dos-about small {
+  font-size: 10px;
+}
+.dos-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 12px;
+  padding: 32px;
+  text-align: center;
+  height: 100%;
+  color: var(--tx2);
+}
+.dos-empty h2 {
+  color: var(--tx);
+  font-size: 16px;
+  font-weight: 600;
+}
+.dos-empty p {
+  font-size: 12px;
+}
+.dos-spin {
+  animation: dos-spin 0.9s linear infinite;
+}
+@container (max-width:560px) {
+  .dos-agent-sidebar {
+    display: none;
+  }
+  .dos-agent-mobile {
+    display: flex;
+  }
+  .dos-agent-desktop-name {
+    display: none;
+  }
+  .dos-settings {
+    flex-direction: column;
+  }
+  .dos-settings > aside {
+    flex-direction: row;
+    width: 100%;
+    border-bottom: 1px solid var(--bd);
+  }
+  .dos-settings > section {
+    padding: 16px;
+  }
+  .dos-revenue-top {
+    flex-direction: column;
+  }
+  .dos-plan-card {
+    flex-direction: row;
+  }
+  .dos-helpdesk {
+    flex-direction: column;
+  }
+  .dos-helpdesk > aside {
+    width: 100%;
+    max-height: 180px;
+    border-right: 0;
+    border-bottom: 1px solid var(--bd);
+  }
+  .dos-helpdesk > section {
+    min-height: 300px;
+  }
+  .dos-helpdesk textarea {
+    min-height: 80px;
+  }
+  .dos-wallpaper-options {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .dos-setting-row {
+    flex-wrap: wrap;
+  }
+  .dos-chart .dos-segmented button {
+    padding: 3px 6px;
+  }
+  .dos-suggestions {
+    gap: 4px;
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+  .dos-suggestions button {
+    font-size: 10px;
+    padding: 4px 8px;
+  }
+}
+@container (max-width:380px) {
+  .dos-wallpaper-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .dos-app-padding {
+    padding: 16px;
+  }
+  .dos-live {
+    font-size: 9px;
+    padding: 3px 7px;
+  }
+  .dos-app-header h1 {
+    font-size: 18px;
+  }
+  .dos-app-header p {
+    font-size: 10px;
+  }
+}
+@media (max-width: 1100px) {
+  .dos-system-status {
+    display: none;
+  }
+  .dos-taskbar-search {
+    width: 36px;
+    margin: 0;
+    border: 0;
+    padding: 0;
+    justify-content: center;
+    background: transparent;
+  }
+  .dos-taskbar-search > span {
+    display: none;
+  }
+  .dos-taskbar-apps {
+    left: 8px;
+    transform: none;
+  }
+}
+@media (max-width: 639px) {
+  .dos {
+    border-radius: 0 !important;
+  }
+  .dos-taskbar-apps {
+    gap: 1px;
+  }
+  .dos-tb-button {
+    width: 36px;
+  }
+  .dos-system-tray {
+    padding-right: 4px;
+  }
+  .dos-system-tray > button {
+    padding: 0 7px;
+  }
+  .dos-tray-network {
+    display: none;
+  }
+  .dos-clock small {
+    display: none;
+  }
+  .dos-system-tray > .dos-clock {
+    font-size: 11px;
+  }
+  .dos-start-menu {
+    left: 8px;
+    transform: none;
+  }
+  .dos-pinned-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .dos-start-search {
+    margin: 18px 18px 8px;
+  }
+  .dos-start-content {
+    padding: 14px 18px;
+  }
+  .dos-start-menu > footer {
+    padding: 12px 18px;
+  }
+  .dos-recommended {
+    grid-template-columns: 1fr;
+  }
+  .dos-titlebar,
+  .dos-window.is-tiled .dos-titlebar {
+    border-radius: 0;
+  }
+  .dos-window-body {
+    border-radius: 0;
+  }
+  .dos-chat-form {
+    margin-bottom: 12px;
+  }
+  .dos-desktop-icons {
+    gap: 0;
+  }
+  .dos-desktop-icon {
+    width: 76px;
+  }
+  .dos-window {
+    animation-duration: 0.15s;
+  }
+  .dos-lock-content {
+    padding-top: 22%;
+  }
+  .dos-system-status {
+    display: none;
+  }
+  .dos-taskbar-search {
+    display: none;
+  }
+}
+@keyframes dos-open {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes dos-fly {
+  from {
+    opacity: 0;
+    margin-bottom: -10px;
+  }
+  to {
+    opacity: 1;
+    margin-bottom: 0;
+  }
+}
+@keyframes dos-icon {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes dos-toast {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes dos-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+@keyframes dos-blink {
+  50% {
+    opacity: 0;
+  }
+}
+@keyframes dos-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes dos-bar {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dos *,
+  .dos *:before,
+  .dos *:after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+.dos-preview-image > .dos-preview-canvas {
+  position: relative;
+  display: block;
+  min-height: 0;
+  max-height: none;
+  padding: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--win);
+}
+.dos-preview-clone {
+  position: absolute;
+  inset: 0;
+  transform-origin: top left;
+  pointer-events: none;
+  text-align: left;
+  color: var(--tx);
+}
+.dos-preview-clone .dos-window-body {
+  flex: none;
+}

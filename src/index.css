@@ -63,3 +63,8 @@ button { font: inherit; }
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
 }
+
+/* The original restaurant remains at /menu; desktop styles stay scoped. */
+.desktop-page { min-height: 100svh; display: flex; align-items: center; justify-content: center; padding: 26px 24px; background: #090a0c; }
+.desktop-demo { height: calc(100svh - 52px); min-height: 540px; max-width: 1600px; box-shadow: 0 0 0 1px #ffffff05, 0 30px 90px #0007; }
+@media (max-width: 639px) { .desktop-page { padding: 0; } .desktop-demo { height: 100svh; min-height: 440px; } }
