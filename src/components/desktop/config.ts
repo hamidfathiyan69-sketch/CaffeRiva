@@ -1,0 +1,68 @@
+import type { DesktopApp } from './types';
+export const DESKTOP_APPS: DesktopApp[] = [
+  {
+    id: 'analytics',
+    name: 'Pulse Analytics',
+    glyph: 'chart',
+    hue: 214,
+    width: 760,
+    height: 500,
+    description: 'Live traffic & conversion',
+  },
+  {
+    id: 'agents',
+    name: 'Agent Studio',
+    glyph: 'spark',
+    hue: 268,
+    width: 720,
+    height: 500,
+    description: 'Chat with your AI agents',
+  },
+  {
+    id: 'revenue',
+    name: 'Revenue',
+    glyph: 'coin',
+    hue: 152,
+    width: 700,
+    height: 480,
+    description: 'MRR, plans & payments',
+  },
+  {
+    id: 'helpdesk',
+    name: 'Helpdesk',
+    glyph: 'inbox',
+    hue: 24,
+    width: 720,
+    height: 470,
+    description: 'Tickets with AI drafts',
+  },
+  {
+    id: 'deploys',
+    name: 'Deploys',
+    glyph: 'rocket',
+    hue: 336,
+    width: 640,
+    height: 460,
+    description: 'Ship to production',
+  },
+  {
+    id: 'terminal',
+    name: 'Terminal',
+    glyph: 'terminal',
+    hue: 220,
+    width: 600,
+    height: 380,
+    description: 'Try: help',
+  },
+  {
+    id: 'settings',
+    name: 'Settings',
+    glyph: 'gear',
+    hue: 210,
+    width: 640,
+    height: 460,
+    description: 'Wallpaper, theme, accent',
+  },
+];
+export const WALLPAPERS = ['Bloom', 'Aurora', 'Dune', 'Graphite'];
+export const ACCENTS = [214, 262, 330, 160, 28, 0];
