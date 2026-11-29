@@ -1,0 +1,17 @@
+# APEX - file I/O + JSON round-trip
+write("/tmp/apex_demo/users.json", json_stringify({
+  app: "APEX demo",
+  users: [
+    { name: "Jordan", role: "admin", karma: 42 },
+    { name: "Sara",   role: "dev",   karma: 99 }
+  ]
+}))
+raw = read("/tmp/apex_demo/users.json")
+data = json_parse(raw)
+print("app: ${data.app}")
+for u in data.users {
+  print("  - ${u.name} (${u.role}) karma=${u.karma}")
+}
+append("/tmp/apex_demo/log.txt", "line 1\n")
+append("/tmp/apex_demo/log.txt", "line 2\n")
+print("log has ${len(read('/tmp/apex_demo/log.txt'))} chars, files in /tmp/apex_demo: ${listdir('/tmp/apex_demo')}")

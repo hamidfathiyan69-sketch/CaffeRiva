@@ -1,0 +1,20 @@
+# APEX - pipeline programming with |> and lambdas
+words = ["Apex", "language", "pipes", "are", "fun"]
+result = words
+  |> map(w => upper(w))
+  |> filter(w => len(w) > 3)
+  |> join(" ")
+print("upper pipeline: ${result}")
+
+nums = range(1, 21)
+evens = nums |> filter(x => x % 2 == 0)
+total = evens |> reduce((a, b) => a + b, 0)
+print("evens 2..20: ${evens}")
+print("sum: ${total}")
+
+squares = nums |> map(x => x * x) |> reduce((a, b) => a + b, 0)
+print("sum of squares 1..20: ${squares}")
+
+# error handling with try()
+safe_div = try(() => 10 / 0, "caught division by zero!")
+print("try() result: ${safe_div}")

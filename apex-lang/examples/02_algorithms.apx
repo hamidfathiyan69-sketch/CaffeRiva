@@ -1,0 +1,42 @@
+# APEX - recursion, closures, memoization
+func fib(n) {
+  if n < 2 { return n }
+  return fib(n - 1) + fib(n - 2)
+}
+print("fib(20) = ${fib(20)}")
+
+# memoized with a map
+memo = {}
+func fibm(n) {
+  if n < 2 { return n }
+  key = str(n)
+  if has(memo, key) { return memo[key] }
+  v = fibm(n - 1) + fibm(n - 2)
+  memo[key] = v
+  return v
+}
+print("fibm(90) = ${fibm(90)}")
+
+# closure counter
+func counter() {
+  count = 0
+  return func() {
+    count += 1
+    return count
+  }
+}
+tick = counter()
+tick()
+tick()
+print("ticks after 3 calls: ${tick()}")
+
+# quicksort via recursion + pipes
+func qsort(xs) {
+  if len(xs) <= 1 { return xs }
+  p = xs[0]
+  rest = slice(xs, 1)
+  small = filter(rest, x => x <= p)
+  big = filter(rest, x => x > p)
+  return qsort(small) + [p] + qsort(big)
+}
+print("qsort: ${qsort([9, 4, 7, 1, 8, 2, 6, 3, 5])}")

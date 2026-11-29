@@ -1,0 +1,10 @@
+# APEX - hello world with string interpolation
+name = "World"
+print("Hello, ${name}!")
+print("6 * 7 = ${6 * 7}")
+print("2 ** 10 = ${2 ** 10}")
+msg = "APEX"
+print("upper: ${upper(msg)}  |  len: ${len(msg)}")
+if 3 < 5 and not false {
+  print("logic works: ${1 in [1, 2, 3]}")
+}

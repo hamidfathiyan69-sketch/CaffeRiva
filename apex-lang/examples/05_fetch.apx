@@ -1,0 +1,6 @@
+# APEX - HTTP fetch + JSON API consumption (needs internet)
+body = fetch("https://api.github.com/zen")
+print("github zen says: ${body}")
+
+repo = json_parse(fetch("https://api.github.com/repos/Mahdiware/saynaa-lang"))
+print("repo: ${repo.full_name}  stars: ${repo.stargazers_count}  lang: ${repo.language}")
