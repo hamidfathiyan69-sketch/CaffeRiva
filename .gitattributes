@@ -1,0 +1,5 @@
+# Native Windows launchers in both source checkouts and downloadable kits.
+virtual-machines/**/*.cmd text eol=crlf
+virtual-machines/**/*.ps1 text eol=lf
+virtual-machines/**/*.py text eol=lf
+virtual-machines/packages/*.zip -text

@@ -159,3 +159,7 @@ Direct dependencies are exact-pinned in `package.json` and transitively locked i
 No backend, HTTP/WebSocket client, database, auth system or secret store exists in the runnable web app. Real integrations should introduce a service/transport layer and server-side authentication/authorization, input validation, rate limiting, and secret management. Never put an AI/API key in `VITE_*` variables or client props. The host allowlist permits localhost and Arena's `.e2b.app` previews, not arbitrary hostnames.
 
 See **[docs/Desktop-Audit.fa.md](docs/Desktop-Audit.fa.md)** for the Persian baseline audit, technical change reasons, limitations and open integration questions. Existing Android archives, Android setup script and SaynaIDE documents were not rewritten or executed as part of this web integration.
+
+## Real Linux / Windows VM projects (optional, separate downloads)
+
+The React desktop above remains a front-end demo. For an actual Linux or Windows guest with a browser viewer and persistent virtual disk, see **[virtual-machines/README.md](virtual-machines/README.md)**. Independent source-kit ZIPs are in **[virtual-machines/packages](virtual-machines/packages)**, each with Persian instructions and `START.cmd`/`CHECK.cmd` launchers. These require a suitable Windows 11 x86-64 host with Docker Desktop and working nested KVM; Windows needs its own valid license. They are not preinstalled operating-system images and were not VM-boot-tested in this sandbox. No `npm` command is needed to run those separate kits.

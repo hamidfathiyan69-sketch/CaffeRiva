@@ -1,0 +1,32 @@
+{
+  "name": "arena-windows-vm",
+  "services": {
+    "machine": {
+      "image": "dockurr/windows:6.06",
+      "environment": {
+        "RAM_SIZE": "${VM_RAM:-4G}",
+        "CPU_CORES": "${VM_CPUS:-2}",
+        "DISK_SIZE": "${VM_DISK:-64G}",
+        "VERSION": "11",
+        "USERNAME": "ArenaUser",
+        "PASSWORD": "${VM_PASSWORD:?Run START.cmd to generate a private password}"
+      },
+      "devices": [
+        "/dev/kvm:/dev/kvm",
+        "/dev/net/tun:/dev/net/tun"
+      ],
+      "cap_add": [
+        "NET_ADMIN"
+      ],
+      "ports": [
+        "127.0.0.1:8008:8006"
+      ],
+      "volumes": [
+        "./storage:/storage",
+        "./shared:/shared"
+      ],
+      "restart": "no",
+      "stop_grace_period": "2m"
+    }
+  }
+}

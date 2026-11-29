@@ -1,0 +1,7 @@
+{
+  "kind": "windows",
+  "name": "arena-windows-vm",
+  "image": "dockurr/windows:6.06",
+  "port": 8008,
+  "minimumFreeGB": 20
+}

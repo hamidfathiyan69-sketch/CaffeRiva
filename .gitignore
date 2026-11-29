@@ -16,3 +16,17 @@ test-results/
 
 # Downloadable project archives (deliverables, not source).
 downloads/
+
+# Private local virtual-machine disks, credentials and snapshots.
+virtual-machines/**/.env
+virtual-machines/**/storage/
+virtual-machines/**/shared-data/
+virtual-machines/linux/shared/
+virtual-machines/windows/shared/
+virtual-machines/**/secrets/
+virtual-machines/**/backups/
+virtual-machines/**/.vm-operation.lock
+virtual-machines/**/.restore-in-progress
+virtual-machines/**/*.partial/
+__pycache__/
+*.py[cod]

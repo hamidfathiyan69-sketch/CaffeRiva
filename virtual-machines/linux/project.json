@@ -1,0 +1,7 @@
+{
+  "kind": "linux",
+  "name": "arena-linux-vm",
+  "image": "qemux/qemu:7.50",
+  "port": 8007,
+  "minimumFreeGB": 12
+}
