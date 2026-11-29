@@ -42,8 +42,10 @@ if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed with exit code $LASTEXITCOD
 $exe = Join-Path $distPath "ApexLang.exe"
 $dest = Join-Path $env:USERPROFILE "Desktop\ApexLang.exe"
 Copy-Item $exe $dest -Force
-Write-Host "  [4/4] Smoke test:" -ForegroundColor Green
-& $dest -e 'print("APEX EXE works!  6*7 = ${6*7}")'
+Write-Host "  [4/4] Smoke test (file-based, quote-safe):" -ForegroundColor Green
+$tmpSa = Join-Path $env:TEMP "apex_smoke.apx"
+Set-Content -Path $tmpSa -Value 'print("APEX EXE works!  6*7 = ${6*7}")' -Encoding UTF8
+& $dest $tmpSa
 if ($LASTEXITCODE -ne 0) { throw "smoke test failed" }
 Write-Host "==============================================================" -ForegroundColor Cyan
 Write-Host ("  [OK] " + $dest + "  is ready!") -ForegroundColor Green
