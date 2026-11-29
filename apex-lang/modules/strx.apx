@@ -1,0 +1,12 @@
+# module: strx - imports mathx (nested import demo)
+import mathx
+
+func shout(s) {
+  return upper(s) + "!"
+}
+
+func padded(s, width = 20) {
+  dots = width - len(s)
+  if dots < 0 { return s }
+  return s + ("." * dots)
+}

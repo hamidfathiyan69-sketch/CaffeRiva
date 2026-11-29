@@ -1,0 +1,37 @@
+# APEX v2 - advanced gauntlet: chained defaults, kwargs,
+func f(a, b = 10, c = a * 2) {        # default can reference earlier params!
+  return a + b + c
+}
+print("f(1)            = ${f(1)}")            # 1 + 10 + 2 = 13
+print("f(1, 2)         = ${f(1, 2)}")         # 1 + 2 + 2 = 5
+print("f(1, 2, 3)      = ${f(1, 2, 3)}")      # 6
+print("f(1, c = 5)     = ${f(1, c = 5)}")     # 1 + 10 + 5 = 16
+
+class Base {
+  let tag = "BASE"
+  func init(v = 0) { this.v = v }
+  func who() { return "Base(${this.v})" }
+  func info() { return "info:${this.who()}" }
+}
+class Child : Base {
+  func init(v = 100) { super.init(v) }
+  func who() { return "Child(${this.v})" }
+}
+c = Child()
+print("c.info()         = ${c.info()}")       # info:Child(100) - this flows through super
+b = Base(7)
+print("b.info()         = ${b.info()}")
+print("Child.tag static = ${Child.tag}")      # inherited static
+
+# method references as first-class values
+m = c.who
+print("bound method m() = ${m()}")
+
+# class in a list + pipeline with methods
+objs = [Child(1), Child(2)]
+names = objs |> map(x => x.who()) |> join(", ")
+print("pipeline: ${names}")
+
+# lambda defaults
+g = (x, pad = 3) => str(x) + ("." * pad)
+print("g(9) = '${g(9)}'  g(9, pad = 1) = '${g(9, pad = 1)}'")

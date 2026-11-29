@@ -1,0 +1,27 @@
+# module: mathx - reusable helpers (imported once, cached)
+version = "1.0"
+
+func clamp(v, lo, hi) {
+  if v < lo { return lo }
+  if v > hi { return hi }
+  return v
+}
+
+func stats(xs) {
+  total = xs |> reduce((a, b) => a + b, 0)
+  avg = total / len(xs)
+  return { total: total, avg: avg, min: min(xs), max: max(xs) }
+}
+
+class Vector {
+  func init(x, y) {
+    this.x = x
+    this.y = y
+  }
+  func add(o) {
+    return Vector(this.x + o.x, this.y + o.y)
+  }
+  func len2() {
+    return this.x * this.x + this.y * this.y
+  }
+}

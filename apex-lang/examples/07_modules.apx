@@ -1,0 +1,15 @@
+# APEX v2 - module imports with aliases + module-defined classes
+import mathx
+import strx as s
+
+print("mathx clamp(17, 0, 10) = ${mathx.clamp(17, 0, 10)}")
+st = mathx.stats([4, 8, 15, 16, 23, 42])
+print("stats: total=${st.total} avg=${st.avg} min=${st.min} max=${st.max}")
+print("strx shout: ${s.shout('modules work')}")
+print("strx padded: '${s.padded('apex', 12)}'")
+
+v1 = mathx.Vector(3, 4)
+v2 = mathx.Vector(1, 1)
+v3 = v1.add(v2)
+print("vector add: (${v3.x}, ${v3.y})  len2=${v3.len2()}")
+print("module version: ${mathx.version}")

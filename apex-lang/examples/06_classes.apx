@@ -1,0 +1,48 @@
+# APEX v2 - classes: constructor, fields, methods, defaults,
+# inheritance, super, static fields
+class Animal {
+  let kind = "generic animal"        # static field
+  func init(name, sound = "...") {   # default argument!
+    this.name = name
+    this.sound = sound
+    this.legs = 4
+  }
+  func speak() {
+    return "${this.name} says ${this.sound}"
+  }
+  func describe() {
+    return "${this.name} is an instance with ${this.legs} legs"
+  }
+}
+
+class Dog : Animal {                  # inheritance
+  func init(name) {
+    super.init(name, "woof")          # super call with kwargs-ready args
+    this.trained = false
+  }
+  func speak() {                      # override
+    return "${this.name} barks: ${this.sound}!"
+  }
+  func train() {
+    this.trained = true
+    return "${this.name} is now trained"
+  }
+}
+
+a = Animal("Cat", "meow")
+d = Dog("Rex")
+print(a.speak())
+print(d.speak())
+print(d.describe())                   # inherited method
+print(d.train())
+print("static: ${Animal.kind}")
+print("trained field: ${d.trained}")
+
+# keyword arguments at call sites
+func serve(host, port = 8080, tls = false) {
+  proto = "http"
+  if tls { proto = "https" }
+  return "${proto}://${host}:${port}"
+}
+print(serve("example.com"))
+print(serve("secure.io", port = 443, tls = true))

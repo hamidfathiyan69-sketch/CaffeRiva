@@ -7,15 +7,22 @@
 #  REPL:    python3 apex.py
 #  One-lin: python3 apex.py -e 'print("6*7 = ${6*7}")'
 #
-#  Features:
+#  Features (v2.0):
 #    - numbers, strings (with ${expr} interpolation), bools, nil
 #    - lists, maps (dicts), lambdas `x => expr`, closures
+#    - CLASSES: constructor init, fields, methods, inheritance,
+#      super calls, static fields (class Dog : Animal {...})
+#    - DEFAULT ARGUMENTS: func f(a, b = 10) {...}
+#    - KEYWORD ARGS at call sites: f(host, port = 443, tls = true)
+#    - MODULES: import "path.apx" | import modname | import x as y
+#      (cached, cycle detection, isolated module globals)
 #    - if/else, while, for-in, func, return, break, continue
 #    - operators: + - * / // % ** == != < <= > >= in and or not ! -
 #    - pipe operator:      xs |> map(f) |> filter(g)
 #    - compound assign:    += -= *= /=
 #    - 60+ builtins: files, JSON, HTTP fetch, math, strings, fp helpers
 #    - REPL with multi-line input + expression echo
+#    - PyInstaller-ready: builds to a single self-contained exe
 # =============================================================================
 
 import sys, os, json, math, random, time
@@ -24,7 +31,7 @@ from functools import cmp_to_key
 
 sys.setrecursionlimit(20000)
 
-VERSION = "1.0.0"
+VERSION = "2.0.0"
 
 # ---------------------------------------------------------------------------
 # errors
@@ -53,7 +60,8 @@ class ContinueEx(Exception):
 # lexer
 # ---------------------------------------------------------------------------
 KEYWORDS = {"let", "func", "if", "else", "while", "for", "in", "return",
-            "true", "false", "nil", "and", "or", "not"}
+            "true", "false", "nil", "and", "or", "not", "class", "super",
+            "as", "import"}
 OPS2 = ("**", "==", "!=", "<=", ">=", "|>", "=>", "+=", "-=", "*=", "/=",
         "//", "||", "&&")
 OPS1 = "+-*/%<>=!()[]{},:.;"
@@ -248,6 +256,19 @@ class Parser:
                         or self.at("EOF"):
                     return ("return", tok.line, None)
                 return ("return", tok.line, self.parse_expr())
+            if tok.v == "import":
+                self.next()
+                if self.at("STR"):
+                    spec = ("path", self.next().v)
+                else:
+                    spec = ("name", self.expect("ID", what="module name").v)
+                alias = None
+                if self.at("KW", "as"):
+                    self.next()
+                    alias = self.expect("ID", what="alias name").v
+                return ("import", tok.line, spec, alias)
+            if tok.v == "class":
+                return self.parse_class()
         e = self.parse_expr()
         t = self.peek()
         if t.t == "OP" and t.v in ("=", "+=", "-=", "*=", "/="):
@@ -257,6 +278,38 @@ class Parser:
             rhs = self.parse_expr()
             return ("assign", t.line, e, t.v, rhs)
         return ("expr", tok.line, e)
+
+    def parse_class(self):
+        tok = self.expect("KW", "class")
+        name = self.expect("ID", what="class name").v
+        super_name = None
+        if self.at("OP", ":"):
+            self.next()
+            super_name = self.expect("ID", what="parent class name").v
+        self.expect("OP", "{", what="'{'")
+        methods = []
+        statics = []
+        self.skip_nl()
+        while not self.at("OP", "}"):
+            if self.at("KW", "func"):
+                ln = self.next().line
+                nm = self.expect("ID", what="method name").v
+                params = self.parse_params()
+                body = self.parse_block()
+                methods.append((nm, params, body))
+            elif self.at("KW", "let"):
+                ln = self.next().line
+                nm = self.expect("ID", what="static field name").v
+                self.expect("OP", "=")
+                statics.append((nm, self.parse_expr()))
+            else:
+                t = self.peek()
+                shown = t.v if t.v is not None else t.t
+                raise ApexError("class body expects func or let, got %r" %
+                                shown, t.line)
+            self.skip_nl()
+        self.expect("OP", "}", what="'}'")
+        return ("class", tok.line, name, super_name, methods, statics)
 
     def parse_if(self):
         tok = self.expect("KW", "if")
@@ -279,7 +332,12 @@ class Parser:
         ps = []
         self.skip_nl()
         while not self.at("OP", ")"):
-            ps.append(self.expect("ID", what="parameter name").v)
+            nm = self.expect("ID", what="parameter name").v
+            d = None
+            if self.at("OP", "="):
+                self.next()
+                d = self.parse_expr()
+            ps.append((nm, d))
             self.skip_nl()
             if self.at("OP", ","):
                 self.next()
@@ -363,15 +421,25 @@ class Parser:
             if tok.t == "OP" and tok.v == "(":
                 self.next()
                 args = []
+                kwargs = []
                 self.skip_nl()
                 while not self.at("OP", ")"):
-                    args.append(self.parse_expr())
+                    a = self.parse_expr()
+                    if self.at("OP", "="):
+                        if a[0] != "var":
+                            raise ApexError(
+                                "keyword arguments must be name = value",
+                                tok.line)
+                        self.next()
+                        kwargs.append((a[2], self.parse_expr()))
+                    else:
+                        args.append(a)
                     self.skip_nl()
                     if self.at("OP", ","):
                         self.next()
                         self.skip_nl()
                 self.expect("OP", ")")
-                e = ("call", tok.line, e, args)
+                e = ("call", tok.line, e, args, kwargs)
             elif tok.t == "OP" and tok.v == "[":
                 self.next()
                 idx = self.parse_expr()
@@ -400,6 +468,9 @@ class Parser:
                 params = self.parse_params()
                 body = self.parse_block()
                 return ("lam", tok.line, params, body)
+            if tok.v == "super":
+                self.next()
+                return ("super", tok.line)
             if tok.v == "true":
                 self.next()
                 return ("bool", tok.line, True)
@@ -414,7 +485,7 @@ class Parser:
                 name = self.next().v
                 self.next()  # =>
                 body = [("return", tok.line, self.parse_expr())]
-                return ("lam", tok.line, [name], body)
+                return ("lam", tok.line, [(name, None)], body)
             self.next()
             return ("var", tok.line, tok.v)
         if tok.t == "OP" and tok.v == "(":
@@ -433,16 +504,7 @@ class Parser:
             nxt = self.toks[j + 1] if j + 1 < len(self.toks) else \
                 Tok("EOF", None, 0)
             if nxt.t == "OP" and nxt.v == "=>":
-                self.next()
-                ps = []
-                self.skip_nl()
-                while not self.at("OP", ")"):
-                    ps.append(self.expect("ID", what="parameter name").v)
-                    self.skip_nl()
-                    if self.at("OP", ","):
-                        self.next()
-                        self.skip_nl()
-                self.expect("OP", ")")
+                ps = self.parse_params()
                 self.expect("OP", "=>")
                 body = [("return", tok.line, self.parse_expr())]
                 return ("lam", tok.line, ps, body)
@@ -523,16 +585,92 @@ class Env:
 class Closure:
     __slots__ = ("params", "body", "env", "name")
     def __init__(self, params, body, env, name="<lambda>"):
+        # params: list of (name, default_node_or_None)
         self.params = params
         self.body = body
         self.env = env
         self.name = name
+
+def bind_params(params, args, kwargs, def_env, fname, line):
+    """Bind positional + keyword args against (name, default) params.
+    Defaults are evaluated at call time in the defining env."""
+    env = Env(def_env)
+    n = len(params)
+    if len(args) > n:
+        raise ApexError("%s() expects at most %d arg(s), got %d" %
+                        (fname, n, len(args)), line)
+    used = set()
+    for i in range(len(args)):
+        env.define(params[i][0], args[i])
+        used.add(i)
+    for k, v in kwargs:
+        idx = None
+        for i, pn in enumerate(params):
+            if pn[0] == k:
+                idx = i
+                break
+        if idx is None:
+            raise ApexError("%s() has no parameter '%s'" % (fname, k), line)
+        if idx in used:
+            raise ApexError("%s() got duplicate value for '%s'" %
+                            (fname, k), line)
+        env.define(k, v)
+        used.add(idx)
+    for i, pn in enumerate(params):
+        if i not in used:
+            if pn[1] is None:
+                raise ApexError("%s() missing required argument '%s'" %
+                                (fname, pn[0]), line)
+            # evaluate in the half-bound env: defaults may reference
+            # earlier parameters (c = a * 2) - nicer than Python!
+            env.define(pn[0], ev(pn[1], env))
+    return env
+
+def invoke_method(inst, cls, fn, args, kwargs, line):
+    env = bind_params(fn.params, args, kwargs, fn.env, fn.name, line)
+    env.define("this", inst)
+    env.define("__super__", cls.super if cls else None)
+    try:
+        for st in fn.body:
+            ev(st, env)
+    except ReturnEx as r:
+        return r.val
+    return None
 
 class Builtin:
     __slots__ = ("name", "fn")
     def __init__(self, name, fn):
         self.name = name
         self.fn = fn
+
+class ApexClass:
+    __slots__ = ("name", "methods", "statics", "super")
+    def __init__(self, name, methods, statics, super_cls):
+        self.name = name
+        self.methods = methods
+        self.statics = statics
+        self.super = super_cls
+
+class Instance:
+    __slots__ = ("cls", "fields")
+    def __init__(self, cls):
+        self.cls = cls
+        self.fields = {}
+
+class BoundMethod:
+    __slots__ = ("inst", "fn", "cls")
+    def __init__(self, inst, fn, cls):
+        self.inst = inst
+        self.fn = fn
+        self.cls = cls
+
+def find_method(cls, name):
+    c = cls
+    while c:
+        if name in c.methods:
+            return c, c.methods[name]
+        c = c.super
+    return None, None
 
 def apex_type(v):
     if v is None:
@@ -547,8 +685,12 @@ def apex_type(v):
         return "list"
     if isinstance(v, dict):
         return "map"
-    if isinstance(v, (Closure, Builtin)):
+    if isinstance(v, (Closure, Builtin, BoundMethod)):
         return "func"
+    if isinstance(v, ApexClass):
+        return "class"
+    if isinstance(v, Instance):
+        return "instance"
     return type(v).__name__
 
 def apex_str(v):
@@ -575,6 +717,12 @@ def apex_str(v):
         return "<func %s>" % v.name
     if isinstance(v, Builtin):
         return "<builtin %s>" % v.name
+    if isinstance(v, BoundMethod):
+        return "<method %s.%s>" % (v.cls.name, v.fn.name)
+    if isinstance(v, ApexClass):
+        return "<class %s>" % v.name
+    if isinstance(v, Instance):
+        return "<%s instance>" % v.cls.name
     return str(v)
 
 def truthy(v):
@@ -666,22 +814,39 @@ def binop(op, a, b, line):
 # ---------------------------------------------------------------------------
 # evaluator
 # ---------------------------------------------------------------------------
-def call_value(f, args, line):
+def call_value(f, args, line, kwargs=None):
+    if kwargs is None:
+        kwargs = []
     if isinstance(f, Closure):
-        if len(args) != len(f.params):
-            raise ApexError("%s() expects %d arg(s), got %d" %
-                            (f.name, len(f.params), len(args)), line)
-        env = Env(f.env)
-        for p, a in zip(f.params, args):
-            env.define(p, a)
+        env = bind_params(f.params, args, kwargs, f.env, f.name, line)
         try:
             for st in f.body:
                 ev(st, env)
         except ReturnEx as r:
             return r.val
         return None
+    if isinstance(f, BoundMethod):
+        env = bind_params(f.fn.params, args, kwargs, f.fn.env,
+                          f.fn.name, line)
+        env.define("this", f.inst)
+        env.define("__super__", f.cls.super if f.cls else None)
+        try:
+            for st in f.fn.body:
+                ev(st, env)
+        except ReturnEx as r:
+            return r.val
+        return None
     if isinstance(f, Builtin):
+        if kwargs:
+            raise ApexError("%s() does not accept keyword arguments" %
+                            f.name, line)
         return f.fn(args, line)
+    if isinstance(f, ApexClass):
+        inst = Instance(f)
+        c, fn = find_method(f, "init")
+        if fn is not None:
+            invoke_method(inst, c, fn, args, kwargs, line)
+        return inst
     raise ApexError("%s is not callable" % apex_type(f), line)
 
 def exec_block(stmts, env):
@@ -725,6 +890,12 @@ def ev(nd, env):
     if k == "or":
         l = ev(nd[2], env)
         return l if truthy(l) else ev(nd[3], env)
+    if k == "super":
+        try:
+            return env.get("__super__", line)
+        except ApexError:
+            raise ApexError("super is only available inside class methods",
+                            line)
     if k == "un":
         if nd[2] == "not":
             return not truthy(ev(nd[3], env))
@@ -756,6 +927,9 @@ def ev(nd, env):
             if key in o:
                 return o[key]
             raise ApexError("map has no key '%s'" % key, line)
+        if isinstance(o, Instance):
+            raise ApexError("use dot access on instances: obj.%s" %
+                            apex_str(ix), line)
         raise ApexError("cannot index %s" % apex_type(o), line)
     if k == "mem":
         o = ev(nd[2], env)
@@ -763,19 +937,60 @@ def ev(nd, env):
             if nd[3] in o:
                 return o[nd[3]]
             raise ApexError("map has no key '%s'" % nd[3], line)
+        if isinstance(o, Instance):
+            if nd[3] in o.fields:
+                return o.fields[nd[3]]
+            c, fn = find_method(o.cls, nd[3])
+            if fn is not None:
+                return BoundMethod(o, fn, c)
+            raise ApexError("%s instance has no field or method '%s'" %
+                            (o.cls.name, nd[3]), line)
+        if isinstance(o, ApexClass):
+            cls = o
+            while cls:
+                if nd[3] in cls.statics:
+                    return cls.statics[nd[3]]
+                cls = cls.super
+            c, fn = find_method(o, nd[3])
+            if fn is not None:
+                return fn
+            raise ApexError("class %s has no static or method '%s'" %
+                            (o.name, nd[3]), line)
         raise ApexError("cannot access .%s on %s" % (nd[3], apex_type(o)),
                         line)
     if k == "call":
-        f = ev(nd[2], env)
+        callee = nd[2]
+        # super.method(...) - resolve parent class method with this
+        if callee[0] == "mem" and callee[2][0] == "super":
+            sc = ev(callee[2], env)
+            if not isinstance(sc, ApexClass):
+                raise ApexError("super has no parent class here", line)
+            c, fn = find_method(sc, callee[3])
+            if fn is None:
+                raise ApexError("class %s has no method '%s'" %
+                                (sc.name, callee[3]), line)
+            this = env.get("this", line)
+            if not isinstance(this, Instance):
+                raise ApexError("super requires an instance (this)",
+                                line)
+            args = [ev(a, env) for a in nd[3]]
+            kwargs = [(kn, ev(kv, env)) for kn, kv in nd[4]]
+            return invoke_method(this, c, fn, args, kwargs, line)
+        f = ev(callee, env)
         args = [ev(a, env) for a in nd[3]]
-        return call_value(f, args, line)
+        kwargs = [(kn, ev(kv, env)) for kn, kv in nd[4]]
+        return call_value(f, args, line, kwargs)
     if k == "pipe":
         x = ev(nd[2], env)
         r = nd[3]
         if r[0] == "call":
             f = ev(r[2], env)
-            args = [ev(a, env) for a in r[3]]
-            return call_value(f, [x] + args, line)
+            args = [x] + [ev(a, env) for a in r[3]]
+            kwargs = [(kn, ev(kv, env)) for kn, kv in r[4]]
+            if isinstance(f, Builtin) and kwargs:
+                raise ApexError("%s() does not accept keyword arguments" %
+                                f.name, line)
+            return call_value(f, args, line, kwargs)
         f = ev(r, env)
         return call_value(f, [x], line)
     if k == "let":
@@ -808,6 +1023,9 @@ def ev(nd, env):
             raise ApexError("cannot assign into %s" % apex_type(o), line)
         if target[0] == "mem":
             o = ev(target[2], env)
+            if isinstance(o, Instance):
+                o.fields[target[3]] = val
+                return None
             if not isinstance(o, dict):
                 raise ApexError("cannot set .%s on %s" % (target[3],
                                  apex_type(o)), line)
@@ -816,6 +1034,34 @@ def ev(nd, env):
         raise ApexError("invalid assignment target", line)
     if k == "func":
         env.define(nd[2], Closure(nd[3], nd[4], env, nd[2]))
+        return None
+    if k == "class":
+        name, super_name = nd[2], nd[3]
+        sc = None
+        if super_name is not None:
+            sc = env.get(super_name, line)
+            if not isinstance(sc, ApexClass):
+                raise ApexError("parent '%s' is not a class (%s)" %
+                                (super_name, apex_type(sc)), line)
+        methods = {}
+        for nm, params, body in nd[4]:
+            methods[nm] = Closure(params, body, env,
+                                  "%s.%s" % (name, nm))
+        statics = {}
+        for nm, vexpr in nd[5]:
+            statics[nm] = ev(vexpr, env)
+        env.define(name, ApexClass(name, methods, statics, sc))
+        return None
+    if k == "import":
+        exports = load_module(nd[2], line)
+        alias = nd[3]
+        if alias is None:
+            alias = nd[2][1]
+            if alias.endswith(".apx"):
+                alias = alias[:-4]
+            if "/" in alias or "\\" in alias:
+                alias = alias.replace("\\", "/").split("/")[-1]
+        env.define(alias, exports)
         return None
     if k == "if":
         if truthy(ev(nd[2], env)):
@@ -1412,12 +1658,105 @@ def _b_exit(a, line):
     raise SystemExit(code)
 
 def make_global_env(cli_args):
-    env = Env()
+    g_builtin_env = Env()
+    for name, b in BUILTINS.items():
+        g_builtin_env.define(name, b)
+    env = Env(g_builtin_env)
     env.define("args", list(cli_args))
     env.define("version", VERSION)
-    for name, b in BUILTINS.items():
-        env.define(name, b)
     return env
+
+# ---------------------------------------------------------------------------
+# module system
+# ---------------------------------------------------------------------------
+g_global_env = None
+g_module_cache = {}      # abspath -> exports dict
+g_import_stack = []      # abspath list (cycle detection)
+g_dir_stack = []         # dir of the file currently executing
+
+def _apex_install_dir():
+    if getattr(sys, "frozen", False):
+        return os.path.dirname(os.path.abspath(sys.executable))
+    return os.path.dirname(os.path.abspath(__file__))
+
+def _module_candidates(kind, spec):
+    cands = []
+    dirs = []
+    if g_dir_stack:
+        dirs.append(g_dir_stack[-1])
+        dirs.append(os.path.join(g_dir_stack[-1], "modules"))
+    idir = _apex_install_dir()
+    dirs += [idir, os.path.join(idir, "libs"), os.path.join(idir, "modules")]
+    if getattr(sys, "frozen", False):
+        meipass = getattr(sys, "_MEIPASS", None)
+        if meipass:
+            dirs += [meipass, os.path.join(meipass, "modules")]
+    dirs += [os.getcwd(), os.path.join(os.getcwd(), "libs")]
+    seen = set()
+    uniq = []
+    for d in dirs:
+        if d and d not in seen:
+            seen.add(d)
+            uniq.append(d)
+    if kind == "path":
+        rel = spec if spec.endswith(".apx") else spec + ".apx"
+        base = g_dir_stack[-1] if g_dir_stack else os.getcwd()
+        cands.append(rel if os.path.isabs(rel) else os.path.join(base, rel))
+        cands.append(os.path.join(idir, rel))
+    else:
+        name = spec if spec.endswith(".apx") else spec + ".apx"
+        for d in uniq:
+            cands.append(os.path.join(d, name))
+    out = []
+    seenp = set()
+    for c in cands:
+        ac = os.path.abspath(c)
+        if ac not in seenp:
+            seenp.add(ac)
+            out.append(ac)
+    return out
+
+def load_module(spec, line):
+    kind, val = spec
+    cands = _module_candidates(kind, val)
+    path = None
+    for c in cands:
+        if os.path.isfile(c):
+            path = c
+            break
+    if path is None:
+        raise ApexError("cannot find module '%s' (searched: %s)" %
+                        (val, ", ".join(os.path.dirname(c) or c
+                                        for c in cands)), line)
+    abspath = os.path.abspath(path)
+    if abspath in g_module_cache:
+        return g_module_cache[abspath]
+    if abspath in g_import_stack:
+        chain = " -> ".join(os.path.basename(x) for x in g_import_stack)
+        raise ApexError("circular import: %s -> %s" %
+                        (chain, os.path.basename(abspath)), line)
+    try:
+        with open(abspath, "r", encoding="utf-8") as f:
+            src = f.read()
+    except OSError as e:
+        raise ApexError("cannot read module '%s': %s" % (val, e), line)
+    g_import_stack.append(abspath)
+    g_dir_stack.append(os.path.dirname(abspath))
+    try:
+        # isolated parent: a fresh copy of the builtins so a module
+        # assigning "print = x" cannot clobber the host globals, and
+        # module globals (version = ...) stay inside the module
+        menv_parent = Env()
+        for name, b in BUILTINS.items():
+            menv_parent.define(name, b)
+        menv = Env(menv_parent)
+        run_source(src, menv)
+        exports = dict(menv.vars)
+    finally:
+        g_import_stack.pop()
+        g_dir_stack.pop()
+    g_module_cache[abspath] = exports
+    return exports
 
 # ---------------------------------------------------------------------------
 # driver
@@ -1498,7 +1837,9 @@ def main():
     if argv and argv[0] in ("-h", "--help"):
         print(__doc__)
         return
+    global g_global_env
     env = make_global_env([])
+    g_global_env = env
     if argv and argv[0] == "-e":
         if len(argv) < 2:
             print("usage: apex.py -e 'code'", file=sys.stderr)
@@ -1515,6 +1856,7 @@ def main():
             print("apex: script not found: %s" % path, file=sys.stderr)
             sys.exit(1)
         env.vars["args"] = list(argv[1:])
+        g_dir_stack.append(os.path.dirname(os.path.abspath(path)) or ".")
         with open(path, "r", encoding="utf-8") as f:
             src = f.read()
         try:
