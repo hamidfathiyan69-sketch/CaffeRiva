@@ -1,9 +1,9 @@
 // ===========================================================================
-//  Saynaa Studio v2 - Modern Native C++ IDE for the Saynaa Language (Win11)
-//  Fresh redesign: shadcn-inspired dark UI, line-number gutter, find bar,
-//  hover toolbar, tree context menu, draggable splitters, live console,
-//  .syp project packages (zip via embedded miniz), RUN with STOP support.
-//  Left: explorer | Right: editor | Bottom: output | Status: Ln/Col/zoom
+//  Saynaa Studio v3 - Native C++ IDE for the Saynaa Language (Win11)
+//  Theme: VS Code Dark Modern / Dark+ clone (menus, tab, blue status bar)
+//  Left: explorer | Right: line-numbered editor | Bottom: live console
+//  Real menu bar (dark menus via uxtheme), accelerators, .syp projects
+//  (miniz), RUN/STOP pipeline, find bar, splitters, drag&drop, zoom.
 //  Build: zig c++ -> x86_64-windows-gnu (zero runtime dependencies)
 // ===========================================================================
 #define UNICODE
@@ -30,33 +30,37 @@
 #ifndef EM_SETBKCOLOR
 #define EM_SETBKCOLOR (WM_USER + 260)
 #endif
+#ifndef EM_REDO
+#define EM_REDO (WM_USER + 84)
+#endif
 
 // ---------------------------------------------------------------------------
-// Palette v2 (modern dark, shadcn-inspired)
+// Palette: VS Code Dark Modern + Dark+ syntax
 // ---------------------------------------------------------------------------
-static const COLORREF ColBg      = RGB(10, 11, 15);
-static const COLORREF ColPanel   = RGB(16, 18, 24);
-static const COLORREF ColCard    = RGB(20, 22, 29);
-static const COLORREF ColHover   = RGB(29, 32, 41);
-static const COLORREF ColBorder  = RGB(38, 42, 53);
-static const COLORREF ColEditor  = RGB(12, 13, 18);
-static const COLORREF ColText    = RGB(230, 233, 240);
-static const COLORREF ColMuted   = RGB(138, 145, 165);
-static const COLORREF ColSky     = RGB(56, 189, 248);
-static const COLORREF ColSkyDim  = RGB(13, 74, 104);
-static const COLORREF ColViolet  = RGB(167, 139, 250);
-static const COLORREF ColGreen   = RGB(52, 211, 153);
-static const COLORREF ColRed     = RGB(248, 113, 113);
+static const COLORREF ColBg      = RGB(24, 24, 24);     // #181818 title/toolbar
+static const COLORREF ColPanel   = RGB(24, 24, 24);     // #181818 sidebar
+static const COLORREF ColCard    = RGB(37, 37, 38);     // #252526 inputs
+static const COLORREF ColHover   = RGB(55, 55, 61);     // #37373D
+static const COLORREF ColBorder  = RGB(43, 43, 43);     // #2B2B2B
+static const COLORREF ColEditor  = RGB(31, 31, 31);     // #1F1F1F
+static const COLORREF ColText    = RGB(204, 204, 204);  // #CCCCCC
+static const COLORREF ColMuted   = RGB(139, 139, 139);  // #8B8B8B
+static const COLORREF ColAccent  = RGB(0, 122, 204);    // #007ACC status bar
+static const COLORREF ColBtnBlue = RGB(14, 99, 156);    // #0E639C primary
+static const COLORREF ColBtnBlueH= RGB(17, 119, 187);   // #1177BB primary hover
+static const COLORREF ColGreen   = RGB(137, 209, 133);  // #89D185
+static const COLORREF ColRed     = RGB(241, 76, 76);    // #F14C4C
 
-// syntax colors
-static const COLORREF SynDefault  = RGB(214, 219, 229);
-static const COLORREF SynKeyword  = RGB(97, 175, 239);
-static const COLORREF SynString   = RGB(206, 145, 120);
-static const COLORREF SynComment  = RGB(106, 153, 85);
-static const COLORREF SynNumber   = RGB(181, 206, 168);
-static const COLORREF SynBuiltin  = RGB(196, 181, 253);
+// Dark+ syntax colors
+static const COLORREF SynDefault  = RGB(212, 212, 212); // #D4D4D4
+static const COLORREF SynKeyword  = RGB(86, 156, 214);  // #569CD6
+static const COLORREF SynCtrl     = RGB(197, 134, 192); // #C586C0
+static const COLORREF SynString   = RGB(206, 145, 120); // #CE9178
+static const COLORREF SynComment  = RGB(106, 153, 85);  // #6A9955
+static const COLORREF SynNumber   = RGB(181, 206, 168); // #B5CEA8
+static const COLORREF SynBuiltin  = RGB(220, 220, 170); // #DCDCAA
 
-// control ids
+// ids (reused by menu + accelerators + buttons)
 #define IDB_RUN      1001
 #define IDB_NEW      1002
 #define IDB_OPEN     1003
@@ -75,19 +79,38 @@ static const COLORREF SynBuiltin  = RGB(196, 181, 253);
 #define IDC_GUTTER   2007
 #define IDC_FINDEDIT 2008
 #define IDC_STATE    2009
+#define IDC_TAB      2010
+#define IDC_STATR    2011
+// menu-only ids
+#define M_EXIT       3007
+#define M_UNDO       3010
+#define M_REDO       3011
+#define M_FIND       3013
+#define M_SELALL     3012
+#define M_ZOOMIN     3020
+#define M_ZOOMOUT    3021
+#define M_ZOOMRESET  3022
+#define M_TOGGLEOUT  3023
+#define M_SNIPPETS   3014
+#define M_ABOUT      3040
+#define M_FINDCLOSE  3015
+
 #define WM_APP_OUTPUT (WM_APP + 1)
 #define WM_APP_DONE    (WM_APP + 2)
 #define TIMER_HL    1
 #define TIMER_GUT   2
 
 static HINSTANCE g_hInst = NULL;
-static HWND g_main = NULL, g_header = NULL, g_tree = NULL, g_editor = NULL;
+static HWND g_main = NULL, g_tree = NULL, g_editor = NULL;
 static HWND g_output = NULL, g_status = NULL, g_sidehdr = NULL, g_outhdr = NULL;
-static HWND g_gutter = NULL, g_state = NULL;
+static HWND g_gutter = NULL, g_state = NULL, g_statR = NULL, g_tab = NULL;
 static HWND g_findBar = NULL, g_findEdit = NULL;
 static bool g_findVisible = false;
-static HFONT g_fUI = NULL, g_fUIBold = NULL, g_fCode = NULL;
-static HFONT g_fConsole = NULL, g_fGutter = NULL, g_fSmall = NULL;
+static HFONT g_fUI = NULL, g_fUIBold = NULL, g_fCode = NULL, g_fConsole = NULL;
+static HFONT g_fGutter = NULL, g_fSmall = NULL;
+static HBRUSH g_brPanel = NULL, g_brEditorBg = NULL, g_brBgCache = NULL;
+static HBRUSH g_brStatusBlue = NULL;
+static HACCEL g_hAccel = NULL;
 static std::wstring g_curPath;
 static std::wstring g_root;
 static bool g_dirty = false;
@@ -99,7 +122,6 @@ static int g_gutW = 58;
 static int g_zoom = 100;
 static WNDPROC g_editProc = NULL;
 static WNDPROC g_findProc = NULL;
-static HBRUSH g_brPanel = NULL, g_brEditorBg = NULL, g_brBgCache = NULL;
 
 // ---------------------------------------------------------------------------
 // helpers
@@ -115,7 +137,6 @@ static void FillRc(HDC dc, const RECT& r, COLORREF c) {
   FillRect(dc, &r, b);
   DeleteObject(b);
 }
-
 static std::wstring ExeDir() {
   wchar_t buf[MAX_PATH + 4] = L"";
   GetModuleFileNameW(NULL, buf, MAX_PATH);
@@ -211,7 +232,6 @@ static bool NameIsSafe(const char* name) {
 }
 static bool ExtractSyp(const std::wstring& sypPath, const std::wstring& destRoot,
                        std::wstring& outDir) {
-  // unique destination
   std::wstring dest = destRoot;
   int k = 1;
   for (;;) {
@@ -252,19 +272,23 @@ static bool ExtractSyp(const std::wstring& sypPath, const std::wstring& destRoot
 }
 
 // ---------------------------------------------------------------------------
-// syntax highlighting
+// syntax highlighting (Dark+)
 // ---------------------------------------------------------------------------
+static const wchar_t* kCtrl[] = {
+  L"if", L"else", L"elseif", L"elsif", L"then", L"for", L"in", L"while",
+  L"do", L"end", L"return", L"break", L"continue", L"switch", L"case",
+  L"default", L"try", L"catch", L"throw", L"repeat", L"until", L"and",
+  L"or", L"not", NULL
+};
 static const wchar_t* kKeywords[] = {
-  L"class", L"function", L"end", L"if", L"then", L"else", L"elseif", L"elsif",
-  L"for", L"in", L"while", L"do", L"break", L"continue", L"return", L"import",
-  L"this", L"new", L"true", L"false", L"nil", L"and", L"or", L"not", L"local",
-  L"try", L"catch", L"throw", L"switch", L"case", L"default", L"repeat",
-  L"until", L"public", L"private", NULL
+  L"class", L"function", L"import", L"this", L"new", L"true", L"false",
+  L"nil", L"local", L"public", L"private", NULL
 };
 static const wchar_t* kBuiltins[] = {
   L"print", L"str", L"num", L"int", L"tostring", L"tonum", L"type", L"typeof",
   L"require", L"loadfile", L"error", L"pcall", L"json", L"os", L"path", L"zip",
-  L"math", L"time", L"re", L"activity", L"toast", L"sleep", L"range", NULL
+  L"math", L"time", L"re", L"activity", L"toast", L"sleep", L"range",
+  L"assert", L"assert_eq", NULL
 };
 static bool WordIn(const wchar_t* w, const wchar_t* const* list) {
   for (int i = 0; list[i]; i++)
@@ -277,8 +301,9 @@ static void ApplyHL(const std::vector<HLRange>& rs) {
   CHARFORMAT2W base;
   ZeroMemory(&base, sizeof(base));
   base.cbSize = sizeof(base);
-  base.dwMask = CFM_COLOR | CFM_BOLD;
+  base.dwMask = CFM_COLOR | CFM_BOLD | CFM_BACKCOLOR;
   base.crTextColor = SynDefault;
+  base.crBackColor = ColEditor;
   base.dwEffects = 0;
   SendMessageW(g_editor, EM_SETCHARFORMAT, SCF_ALL, (LPARAM)&base);
   SendMessageW(g_editor, WM_SETREDRAW, FALSE, 0);
@@ -286,8 +311,9 @@ static void ApplyHL(const std::vector<HLRange>& rs) {
     CHARFORMAT2W cf;
     ZeroMemory(&cf, sizeof(cf));
     cf.cbSize = sizeof(cf);
-    cf.dwMask = CFM_COLOR | CFM_BOLD;
+    cf.dwMask = CFM_COLOR | CFM_BOLD | CFM_BACKCOLOR;
     cf.crTextColor = rs[i].c;
+    cf.crBackColor = ColEditor;
     cf.dwEffects = rs[i].bold ? CFE_BOLD : 0;
     SendMessageW(g_editor, EM_SETSEL, (WPARAM)rs[i].start,
                  (LPARAM)(rs[i].start + rs[i].len));
@@ -344,7 +370,8 @@ static void HighlightEditor() {
         word[len] = 0;
         COLORREF col = SynDefault;
         bool bold = false;
-        if (WordIn(word, kKeywords)) { col = SynKeyword; bold = true; }
+        if (WordIn(word, kCtrl)) { col = SynCtrl; bold = false; }
+        else if (WordIn(word, kKeywords)) { col = SynKeyword; bold = false; }
         else if (WordIn(word, kBuiltins)) { col = SynBuiltin; bold = false; }
         if (col != SynDefault) {
           HLRange r; r.start = i; r.len = len; r.c = col; r.bold = bold;
@@ -359,7 +386,7 @@ static void HighlightEditor() {
 }
 
 // ---------------------------------------------------------------------------
-// output console
+// output console + run pipeline
 // ---------------------------------------------------------------------------
 static void AppendOutput(const wchar_t* text) {
   int len = GetWindowTextLengthW(g_output);
@@ -536,9 +563,9 @@ static void AddTreeDir(const std::wstring& dir, HTREEITEM parent, int depth) {
     wchar_t* heap = DupStr(full);
     wchar_t label[300];
     std::wstring low = LowerCopy(fd.cFileName);
-    const wchar_t* mark = L"\u2022 ";
+    const wchar_t* mark = L"  ";
     if (low.rfind(L".syp") == low.size() - 4) mark = L"\u25AA ";
-    else if (low.rfind(L".sa") == low.size() - 3) mark = L"\u25CF ";
+    else if (low.rfind(L".sa") == low.size() - 3 || low.rfind(L".ly") == low.size() - 3) mark = L"\u25CF ";
     wsprintfW(label, L"%s%s", mark, fd.cFileName);
     TVINSERTSTRUCTW tvis;
     ZeroMemory(&tvis, sizeof(tvis));
@@ -571,56 +598,6 @@ static void FillTree(const std::wstring& root) {
 }
 
 // ---------------------------------------------------------------------------
-// open project / file routing
-// ---------------------------------------------------------------------------
-static void UpdateTitle();
-static void OpenPath(const std::wstring& path);
-static void OpenSyp(const std::wstring& path) {
-  std::wstring destRoot = DirOf(path) + L"\\" + StemOf(path);
-  std::wstring outDir;
-  AppendOutput(L"[project] extracting ");
-  AppendOutput(BaseName(path).c_str());
-  AppendOutput(L" ...\n");
-  if (!ExtractSyp(path, destRoot, outDir)) {
-    AppendOutput(L"[project] extraction FAILED (not a valid .syp zip?)\n");
-    return;
-  }
-  AppendOutput(L"[project] loaded into explorer: ");
-  AppendOutput(outDir.c_str());
-  AppendOutput(L"\n");
-  FillTree(outDir);
-  std::wstring mainSa = outDir + L"\\main.sa";
-  if (GetFileAttributesW(mainSa.c_str()) != INVALID_FILE_ATTRIBUTES)
-    OpenPath(mainSa);
-  else {
-    WIN32_FIND_DATAW fd;
-    std::wstring pat = outDir + L"\\*.sa";
-    HANDLE h = FindFirstFileW(pat.c_str(), &fd);
-    if (h != INVALID_HANDLE_VALUE) {
-      OpenPath(outDir + L"\\" + fd.cFileName);
-      FindClose(h);
-    }
-  }
-  wchar_t st[1024];
-  wsprintfW(st, L"  project: %s", outDir.c_str());
-  SetWindowTextW(g_status, st);
-}
-
-static void RouteOpen(const std::wstring& path) {
-  DWORD attr = GetFileAttributesW(path.c_str());
-  if (attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_DIRECTORY)) {
-    FillTree(path);
-    return;
-  }
-  std::wstring low = LowerCopy(path);
-  if (low.size() >= 4 && low.rfind(L".syp") == low.size() - 4) {
-    OpenSyp(path);
-    return;
-  }
-  OpenPath(path);
-}
-
-// ---------------------------------------------------------------------------
 // editor ops
 // ---------------------------------------------------------------------------
 static void UpdateTitle() {
@@ -628,6 +605,7 @@ static void UpdateTitle() {
   if (!g_curPath.empty())
     t += L" \u2014 " + BaseName(g_curPath) + (g_dirty ? L" *" : L"");
   SetWindowTextW(g_main, t.c_str());
+  if (g_tab) InvalidateRect(g_tab, NULL, TRUE);
 }
 
 static void UpdateCaretStatus() {
@@ -637,12 +615,10 @@ static void UpdateCaretStatus() {
   long line = (long)SendMessageW(g_editor, EM_LINEFROMCHAR, (WPARAM)cr.cpMin, 0);
   long ls = (long)SendMessageW(g_editor, EM_LINEINDEX, (WPARAM)line, 0);
   long col = cr.cpMin - ls + 1;
-  wchar_t path[700] = L"untitled";
-  lstrcpynW(path, g_curPath.empty() ? L"untitled" : g_curPath.c_str(), 700);
-  wchar_t st[1100];
-  wsprintfW(st, L"  %s   |   Ln %ld, Col %ld   |   zoom %d%%   |   UTF-8",
-            path, line + 1, col, g_zoom);
-  SetWindowTextW(g_status, st);
+  wchar_t st[220];
+  wsprintfW(st, L"Ln %ld, Col %ld      UTF-8      zoom %d%%      Saynaa", line + 1,
+            col, g_zoom);
+  SetWindowTextW(g_statR, st);
   InvalidateRect(g_gutter, NULL, FALSE);
 }
 
@@ -664,6 +640,8 @@ static void OpenPath(const std::wstring& path) {
   SendMessageW(g_editor, EM_SETSEL, 0, 0);
   SendMessageW(g_editor, EM_SCROLLCARET, 0, 0);
   UpdateCaretStatus();
+  std::wstring left = L"  " + path;
+  SetWindowTextW(g_status, left.c_str());
 }
 
 static bool SaveTo(const std::wstring& path) {
@@ -709,9 +687,8 @@ static void SaveCurrent(bool saveAs) {
     path = file;
   }
   if (SaveTo(path)) {
-    wchar_t st[1024];
-    wsprintfW(st, L"  saved: %s", path.c_str());
-    SetWindowTextW(g_status, st);
+    std::wstring left = L"  saved: " + path;
+    SetWindowTextW(g_status, left.c_str());
   } else {
     AppendOutput(L"[save] FAILED: ");
     AppendOutput(path.c_str());
@@ -735,7 +712,31 @@ static void OpenFileDialog() {
   if (!GetOpenFileNameW(&ofn)) return;
   std::wstring low = LowerCopy(file);
   if (low.size() >= 4 && low.rfind(L".syp") == low.size() - 4) {
-    OpenSyp(file);
+    std::wstring destRoot = DirOf(file) + L"\\" + StemOf(file);
+    std::wstring outDir;
+    AppendOutput(L"[project] extracting ");
+    AppendOutput(BaseName(file).c_str());
+    AppendOutput(L" ...\n");
+    if (!ExtractSyp(file, destRoot, outDir)) {
+      AppendOutput(L"[project] extraction FAILED (not a valid .syp zip?)\n");
+      return;
+    }
+    AppendOutput(L"[project] loaded into explorer: ");
+    AppendOutput(outDir.c_str());
+    AppendOutput(L"\n");
+    FillTree(outDir);
+    std::wstring mainSa = outDir + L"\\main.sa";
+    if (GetFileAttributesW(mainSa.c_str()) != INVALID_FILE_ATTRIBUTES) {
+      OpenPath(mainSa);
+    } else {
+      WIN32_FIND_DATAW fd;
+      std::wstring pat = outDir + L"\\*.sa";
+      HANDLE h = FindFirstFileW(pat.c_str(), &fd);
+      if (h != INVALID_HANDLE_VALUE) {
+        OpenPath(outDir + L"\\" + fd.cFileName);
+        FindClose(h);
+      }
+    }
     return;
   }
   OpenPath(file);
@@ -757,9 +758,8 @@ static void OpenFolderDialog() {
   CoTaskMemFree(pidl);
   if (!ok || !path[0]) return;
   FillTree(path);
-  wchar_t st[1024];
-  wsprintfW(st, L"  explorer root: %s", path);
-  SetWindowTextW(g_status, st);
+  std::wstring left = L"  explorer root: " + std::wstring(path);
+  SetWindowTextW(g_status, left.c_str());
 }
 
 static void NewFile() {
@@ -770,6 +770,7 @@ static void NewFile() {
   UpdateTitle();
   HighlightEditor();
   UpdateCaretStatus();
+  SetWindowTextW(g_status, L"  new script (not saved yet)");
 }
 
 // ---------------------------------------------------------------------------
@@ -806,11 +807,18 @@ static void ShowSnippetsMenu(HWND btn) {
   AppendMenuW(m, MF_STRING, 4, L"JSON + time");
   AppendMenuW(m, MF_STRING, 5, L"Files + os.listdir");
   AppendMenuW(m, MF_STRING, 6, L"Map (dict)");
-  RECT r;
-  GetWindowRect(btn, &r);
+  POINT r;
+  if (btn) {
+    RECT wr;
+    GetWindowRect(btn, &wr);
+    r.x = wr.left;
+    r.y = wr.bottom + 2;
+  } else {
+    GetCursorPos(&r);
+  }
   SetForegroundWindow(g_main);
-  int pick = TrackPopupMenu(m, TPM_RETURNCMD | TPM_RIGHTBUTTON, r.left,
-                            r.bottom + 2, 0, g_main, NULL);
+  int pick = TrackPopupMenu(m, TPM_RETURNCMD | TPM_RIGHTBUTTON, r.x, r.y, 0,
+                            g_main, NULL);
   DestroyMenu(m);
   if (pick >= 1 && pick <= 6) InsertSnippet(pick - 1);
 }
@@ -818,30 +826,8 @@ static void ShowSnippetsMenu(HWND btn) {
 // ---------------------------------------------------------------------------
 // tree interaction
 // ---------------------------------------------------------------------------
-static std::wstring SelectedTreePath() {
-  HTREEITEM h = TreeView_GetSelection(g_tree);
-  if (!h) return L"";
-  TVITEMW it;
-  ZeroMemory(&it, sizeof(it));
-  it.mask = TVIF_PARAM | TVIF_HANDLE;
-  it.hItem = h;
-  TreeView_GetItem(g_tree, &it);
-  if (!it.lParam) return L"";
-  return std::wstring((wchar_t*)it.lParam);
-}
-static void OpenTreeSelection() {
-  std::wstring path = SelectedTreePath();
-  if (path.empty()) return;
-  DWORD attr = GetFileAttributesW(path.c_str());
-  if (attr == INVALID_FILE_ATTRIBUTES) return;
-  if (attr & FILE_ATTRIBUTE_DIRECTORY) {
-    TreeView_Expand(g_tree, TreeView_GetSelection(g_tree), TVE_TOGGLE);
-    return;
-  }
-  RouteOpen(path);
-}
 static void ShowTreeContextMenu(HWND tree, int x, int y) {
-  HTREEITEM h = TreeView_GetSelection(g_tree);
+  HTREEITEM h = TreeView_GetSelection(tree);
   if (!h) return;
   TVITEMW it;
   ZeroMemory(&it, sizeof(it));
@@ -871,9 +857,11 @@ static void ShowTreeContextMenu(HWND tree, int x, int y) {
   } else if (pick == 2 && isDir) {
     FillTree(path);
   } else if (pick == 3 && !isDir) {
-    RouteOpen(path);
+    DWORD a2 = GetFileAttributesW(path.c_str());
+    if (a2 & FILE_ATTRIBUTE_DIRECTORY) FillTree(path);
+    else OpenPath(path);
   } else if (pick == 4 && !isDir) {
-    RouteOpen(path);
+    OpenPath(path);
     RunCurrent();
   } else if (pick == 5 && !isDir) {
     wchar_t args[MAX_PATH + 24];
@@ -883,25 +871,25 @@ static void ShowTreeContextMenu(HWND tree, int x, int y) {
 }
 
 // ---------------------------------------------------------------------------
-// owner-drawn buttons with hover
+// owner-drawn buttons (VS Code style)
 // ---------------------------------------------------------------------------
 static void DrawModernButton(HDC dc, const RECT& r, const wchar_t* text, int id,
                              HWND hwnd) {
   INT_PTR hov = (INT_PTR)GetPropW(hwnd, L"nls_hover");
   bool down = (GetKeyState(VK_LBUTTON) & 0x8000) && hov;
-  bool accent = (id == IDB_RUN);
+  bool primary = (id == IDB_RUN);
   bool danger = (id == IDB_RUN && g_running);
   COLORREF bg = ColCard;
   COLORREF line = ColBorder;
   COLORREF fg = ColText;
-  if (danger) { bg = RGB(74, 26, 26); line = ColRed; fg = RGB(255, 205, 205); }
-  else if (accent) { bg = hov ? ColSkyDim : RGB(14, 80, 112); line = ColSky; fg = RGB(224, 246, 255); }
-  else if (hov) { bg = ColHover; line = RGB(60, 66, 82); }
+  if (danger) { bg = RGB(90, 29, 29); line = ColRed; fg = RGB(255, 215, 215); }
+  else if (primary) { bg = hov ? ColBtnBlueH : ColBtnBlue; line = bg; fg = RGB(255, 255, 255); }
+  else if (hov) { bg = ColHover; line = RGB(64, 64, 70); }
   HBRUSH b = MkBrush(bg);
   HPEN pen = CreatePen(PS_SOLID, 1, line);
   HGDIOBJ ob = SelectObject(dc, b);
   HGDIOBJ op = SelectObject(dc, pen);
-  RoundRect(dc, r.left, r.top, r.right - 1, r.bottom - 1, 9, 9);
+  RoundRect(dc, r.left, r.top, r.right - 1, r.bottom - 1, 6, 6);
   SelectObject(dc, ob);
   SelectObject(dc, op);
   DeleteObject(b);
@@ -915,7 +903,7 @@ static void DrawModernButton(HDC dc, const RECT& r, const wchar_t* text, int id,
 }
 
 // ---------------------------------------------------------------------------
-// line-number gutter
+// line-number gutter (VS Code)
 // ---------------------------------------------------------------------------
 static int GutterLineHeight() {
   HDC dc = GetDC(g_gutter);
@@ -932,7 +920,7 @@ static LRESULT CALLBACK GutterProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     HDC dc = BeginPaint(h, &ps);
     RECT rc;
     GetClientRect(h, &rc);
-    FillRc(dc, rc, ColPanel);
+    FillRc(dc, rc, ColEditor);
     int lh = GutterLineHeight();
     if (lh <= 4) lh = 20;
     long first = (long)SendMessageW(g_editor, EM_GETFIRSTVISIBLELINE, 0, 0);
@@ -949,8 +937,8 @@ static LRESULT CALLBACK GutterProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
       wchar_t num[16];
       wsprintfW(num, L"%ld", first + i + 1);
       bool caret = ((long)(first + i)) == caretLine;
-      SetTextColor(dc, caret ? ColSky : RGB(96, 103, 122));
-      RECT nr = { rc.right - 50, i * lh + 2, rc.right - 8, i * lh + lh + 2 };
+      SetTextColor(dc, caret ? RGB(198, 198, 198) : RGB(133, 133, 133));
+      RECT nr = { rc.right - 50, i * lh + 2, rc.right - 10, i * lh + lh + 2 };
       DrawTextW(dc, num, -1, &nr, DT_RIGHT | DT_SINGLELINE | DT_VCENTER);
     }
     SelectObject(dc, fo);
@@ -969,17 +957,7 @@ static LRESULT CALLBACK GutterProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
 // ---------------------------------------------------------------------------
 // find bar
 // ---------------------------------------------------------------------------
-static void ToggleFind(bool show) {
-  g_findVisible = show;
-  ShowWindow(g_findBar, show ? SW_SHOW : SW_HIDE);
-  if (show) {
-    SetFocus(g_findEdit);
-    SendMessageW(g_findEdit, EM_SETSEL, 0, (LPARAM)-1);
-  } else {
-    SetFocus(g_editor);
-  }
-  SendMessageW(g_main, WM_SIZE, 0, 0);
-}
+static void ToggleFind(bool show);
 static void FindNext() {
   wchar_t q[256] = L"";
   GetWindowTextW(g_findEdit, q, 256);
@@ -987,7 +965,6 @@ static void FindNext() {
   CHARRANGE cr;
   ZeroMemory(&cr, sizeof(cr));
   SendMessageW(g_editor, EM_EXGETSEL, 0, (LPARAM)&cr);
-  long total = GetWindowTextLengthW(g_editor);
   FINDTEXTEXW ft;
   ZeroMemory(&ft, sizeof(ft));
   ft.lpstrText = q;
@@ -1009,19 +986,32 @@ static void FindNext() {
   SetFocus(g_editor);
   UpdateCaretStatus();
 }
+static void ToggleFind(bool show) {
+  g_findVisible = show;
+  ShowWindow(g_findBar, show ? SW_SHOW : SW_HIDE);
+  if (show) {
+    SetFocus(g_findEdit);
+    SendMessageW(g_findEdit, EM_SETSEL, 0, (LPARAM)-1);
+  } else {
+    SetFocus(g_editor);
+  }
+  SendMessageW(g_main, WM_SIZE, 0, 0);
+}
 
 // ---------------------------------------------------------------------------
 // subclassed editor
 // ---------------------------------------------------------------------------
 static LRESULT CALLBACK EditProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
+  if (msg == WM_ERASEBKGND) {
+    HDC dc = (HDC)wp;
+    RECT rc;
+    GetClientRect(h, &rc);
+    FillRc(dc, rc, ColEditor);
+    return 1;
+  }
   if (msg == WM_KEYDOWN) {
-    if (wp == VK_F5) { RunCurrent(); return 0; }
     if (wp == 'S' && (GetKeyState(VK_CONTROL) & 0x8000) &&
         (GetKeyState(VK_SHIFT) & 0x8000)) { SaveCurrent(true); return 0; }
-    if (wp == 'S' && (GetKeyState(VK_CONTROL) & 0x8000)) { SaveCurrent(false); return 0; }
-    if (wp == 'N' && (GetKeyState(VK_CONTROL) & 0x8000)) { NewFile(); return 0; }
-    if (wp == 'O' && (GetKeyState(VK_CONTROL) & 0x8000)) { OpenFileDialog(); return 0; }
-    if (wp == 'F' && (GetKeyState(VK_CONTROL) & 0x8000)) { ToggleFind(true); return 0; }
     if (wp == VK_ESCAPE && g_findVisible) { ToggleFind(false); return 0; }
   }
   if (msg == WM_MOUSEWHEEL && (GET_KEYSTATE_WPARAM(wp) & MK_CONTROL)) {
@@ -1062,101 +1052,91 @@ static LRESULT CALLBACK BtnProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
 }
 
 // ---------------------------------------------------------------------------
-// layout
+// tab strip (VS Code editor tab + brand)
 // ---------------------------------------------------------------------------
-static int DragSide = 0, DragOut = 0;
-
-static void LayoutChildren() {
-  RECT rc;
-  GetClientRect(g_main, &rc);
-  int W = rc.right, H = rc.bottom;
-  int hdr = 60;
-  int strip = 34;
-  int status = 28;
-  int findH = g_findVisible ? 42 : 0;
-  int sideH = H - hdr - g_outH - status;
-  int editX = g_sideW + 5;
-  int editW = W - editX;
-  int outTop = H - status - g_outH;
-  MoveWindow(g_header, 0, 0, W, hdr, TRUE);
-  MoveWindow(g_sidehdr, 0, hdr, g_sideW, strip, TRUE);
-  MoveWindow(g_tree, 0, hdr + strip, g_sideW, sideH - strip, TRUE);
-  int edTop = hdr + strip + findH;
-  MoveWindow(g_gutter, editX, edTop, g_gutW, outTop - edTop, TRUE);
-  MoveWindow(g_editor, editX + g_gutW, edTop, editW - g_gutW, outTop - edTop, TRUE);
-  if (g_findVisible)
-    MoveWindow(g_findBar, editX, hdr + strip, editW, 42, TRUE);
-  MoveWindow(g_outhdr, editX, outTop, editW, strip, TRUE);
-  MoveWindow(g_output, editX, outTop + strip, editW, g_outH - strip, TRUE);
-  MoveWindow(g_status, 0, H - status, W, status, TRUE);
-  HWND run = GetDlgItem(g_main, IDB_RUN);
-  HWND nw = GetDlgItem(g_main, IDB_NEW);
-  HWND op = GetDlgItem(g_main, IDB_OPEN);
-  HWND sv = GetDlgItem(g_main, IDB_SAVE);
-  HWND sa = GetDlgItem(g_main, IDB_SAVEAS);
-  HWND sn = GetDlgItem(g_main, IDB_SNIP);
-  HWND fo = GetDlgItem(g_main, IDB_FOLDER);
-  int by = 12;
-  MoveWindow(run, W - 128, by, 112, 36, TRUE);
-  MoveWindow(nw, W - 128 - 78, by, 70, 36, TRUE);
-  MoveWindow(op, W - 128 - 78 - 88, by, 80, 36, TRUE);
-  MoveWindow(sv, W - 128 - 78 - 88 - 84, by, 76, 36, TRUE);
-  MoveWindow(sa, W - 128 - 78 - 88 - 84 - 104, by, 96, 36, TRUE);
-  MoveWindow(sn, W - 128 - 78 - 88 - 84 - 104 - 146, by, 138, 36, TRUE);
-  MoveWindow(fo, g_sideW - 156, hdr + 5, 150, 26, TRUE);
-  int outTopY = outTop;
-  MoveWindow(g_state, editX + 88, outTopY + 8, 170, 18, TRUE);
-  InvalidateRect(g_main, NULL, TRUE);
-}
-
-// ---------------------------------------------------------------------------
-// header painting
-// ---------------------------------------------------------------------------
-static LRESULT CALLBACK HeaderProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
+static LRESULT CALLBACK TabStripProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
   if (msg == WM_PAINT) {
     PAINTSTRUCT ps;
     HDC dc = BeginPaint(h, &ps);
     RECT rc;
     GetClientRect(h, &rc);
-    // two-tone header gradient
-    GRADIENT_RECT gr = { 0, 1 };
-    TRIVERTEX tv[2];
-    ZeroMemory(tv, sizeof(tv));
-    tv[0].x = rc.left; tv[0].y = rc.top;
-    tv[0].Alpha = 0xffff;
-    tv[0].Red = 12 << 8; tv[0].Green = 13 << 8; tv[0].Blue = 18 << 8;
-    tv[1].x = rc.right; tv[1].y = rc.bottom;
-    tv[1].Alpha = 0xffff;
-    tv[1].Red = 16 << 8; tv[1].Green = 18 << 8; tv[1].Blue = 26 << 8;
-    GradientFill(dc, tv, 2, &gr, 1, GRADIENT_FILL_RECT_H);
-    // accent underline
-    RECT ar = { 0, rc.bottom - 3, rc.right, rc.bottom };
-    FillRc(dc, ar, ColSky);
-    RECT ar2 = { 0, rc.bottom - 3, 340, rc.bottom };
-    FillRc(dc, ar2, ColViolet);
+    FillRc(dc, rc, ColBg);
     // brand
     SetBkMode(dc, TRANSPARENT);
     SetTextColor(dc, ColText);
-    HFONT f1 = MkFont(L"Segoe UI", 22, true);
+    HFONT f1 = MkFont(L"Segoe UI", 17, true);
     HFONT o1 = (HFONT)SelectObject(dc, f1);
-    TextOutW(dc, 18, 12, L"\u26A1 SAYNAA STUDIO", lstrlenW(L"\u26A1 SAYNAA STUDIO"));
+    TextOutW(dc, 14, 12, L"\u26A1 SAYNAA STUDIO", lstrlenW(L"\u26A1 SAYNAA STUDIO"));
     SelectObject(dc, o1);
     DeleteObject(f1);
     SetTextColor(dc, ColMuted);
     HFONT f2 = MkFont(L"Segoe UI", 12, false);
     HFONT o2 = (HFONT)SelectObject(dc, f2);
-    TextOutW(dc, 312, 22, L"native c++ tactical ide \u2014 v2", lstrlenW(L"native c++ tactical ide \u2014 v2"));
+    TextOutW(dc, 250, 16, L"v3 \u2014 dark+", lstrlenW(L"v3 \u2014 dark+"));
     SelectObject(dc, o2);
     DeleteObject(f2);
+    // active tab (like VS Code)
+    if (!g_curPath.empty()) {
+      std::wstring name = BaseName(g_curPath) + (g_dirty ? L" \u25CF" : L"");
+      int tw = 250;
+      RECT tab = { 330, 6, 330 + tw, rc.bottom - 2 };
+      FillRc(dc, tab, ColEditor);
+      HPEN pen = CreatePen(PS_SOLID, 1, ColBorder);
+      HPEN op = (HPEN)SelectObject(dc, pen);
+      Rectangle(dc, tab.left, tab.top, tab.right, tab.bottom);
+      SelectObject(dc, op);
+      DeleteObject(pen);
+      RECT ac = { tab.left, tab.top, tab.right, tab.top + 2 };
+      FillRc(dc, ac, ColAccent);
+      SetTextColor(dc, ColText);
+      HFONT f3 = MkFont(L"Segoe UI", 13, false);
+      HFONT o3 = (HFONT)SelectObject(dc, f3);
+      RECT tr = { tab.left + 12, tab.top, tab.right - 40, tab.bottom };
+      DrawTextW(dc, name.c_str(), -1, &tr, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+      SelectObject(dc, o3);
+      DeleteObject(f3);
+      // close x
+      SetTextColor(dc, ColMuted);
+      RECT xr = { tab.right - 32, tab.top, tab.right - 8, tab.bottom };
+      DrawTextW(dc, L"\u2715", -1, &xr, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+    }
+    // bottom border
+    RECT bb = { 0, rc.bottom - 1, rc.right, rc.bottom };
+    FillRc(dc, bb, ColBorder);
     EndPaint(h, &ps);
+    return 0;
+  }
+  if (msg == WM_LBUTTONUP) {
+    // click on tab close x -> New File
+    int x = GET_X_LPARAM(lp);
+    if (x >= 548 && x <= 572 && !g_curPath.empty()) NewFile();
     return 0;
   }
   return DefWindowProcW(h, msg, wp, lp);
 }
 
 // ---------------------------------------------------------------------------
-// output header painting (state dot)
+// sidebar / output headers
 // ---------------------------------------------------------------------------
+static LRESULT CALLBACK SideHdrProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
+  if (msg == WM_PAINT) {
+    PAINTSTRUCT ps;
+    HDC dc = BeginPaint(h, &ps);
+    RECT rc;
+    GetClientRect(h, &rc);
+    FillRc(dc, rc, ColPanel);
+    SetBkMode(dc, TRANSPARENT);
+    SetTextColor(dc, ColMuted);
+    HFONT o = (HFONT)SelectObject(dc, g_fUIBold);
+    TextOutW(dc, 12, 8, L"EXPLORER", lstrlenW(L"EXPLORER"));
+    SelectObject(dc, o);
+    RECT bb = { 0, rc.bottom - 1, rc.right, rc.bottom };
+    FillRc(dc, bb, ColBorder);
+    EndPaint(h, &ps);
+    return 0;
+  }
+  return DefWindowProcW(h, msg, wp, lp);
+}
 static LRESULT CALLBACK OutHdrProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
   if (msg == WM_PAINT) {
     PAINTSTRUCT ps;
@@ -1171,16 +1151,15 @@ static LRESULT CALLBACK OutHdrProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     SelectObject(dc, o);
     HFONT f2 = MkFont(L"Segoe UI", 12, false);
     HFONT o2 = (HFONT)SelectObject(dc, f2);
-    SetTextColor(dc, RGB(96, 103, 122));
+    SetTextColor(dc, RGB(110, 110, 110));
     TextOutW(dc, 84, 9, L"saynaa runtime \u2014 F5 run / stop", lstrlenW(L"saynaa runtime \u2014 F5 run / stop"));
     SelectObject(dc, o2);
     DeleteObject(f2);
-    // right side: current file chip
     if (!g_curPath.empty()) {
       std::wstring chip = BaseName(g_curPath);
       HFONT f3 = MkFont(L"Consolas", 12, false);
       HFONT o3 = (HFONT)SelectObject(dc, f3);
-      SetTextColor(dc, ColSky);
+      SetTextColor(dc, RGB(156, 220, 254));
       SIZE sz;
       GetTextExtentPoint32W(dc, chip.c_str(), (int)chip.size(), &sz);
       int cw = sz.cx + 18;
@@ -1189,7 +1168,7 @@ static LRESULT CALLBACK OutHdrProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
       HPEN pen = CreatePen(PS_SOLID, 1, ColBorder);
       HGDIOBJ ob = SelectObject(dc, b);
       HGDIOBJ op = SelectObject(dc, pen);
-      RoundRect(dc, cr.left, cr.top, cr.right, cr.bottom, 7, 7);
+      RoundRect(dc, cr.left, cr.top, cr.right, cr.bottom, 5, 5);
       SelectObject(dc, ob);
       SelectObject(dc, op);
       DeleteObject(b);
@@ -1199,6 +1178,8 @@ static LRESULT CALLBACK OutHdrProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
       SelectObject(dc, o3);
       DeleteObject(f3);
     }
+    RECT bb = { 0, rc.bottom - 1, rc.right, rc.bottom };
+    FillRc(dc, bb, ColBorder);
     EndPaint(h, &ps);
     return 0;
   }
@@ -1206,34 +1187,7 @@ static LRESULT CALLBACK OutHdrProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
 }
 
 // ---------------------------------------------------------------------------
-// sidebar header painting
-// ---------------------------------------------------------------------------
-static LRESULT CALLBACK SideHdrProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
-  if (msg == WM_PAINT) {
-    PAINTSTRUCT ps;
-    HDC dc = BeginPaint(h, &ps);
-    RECT rc;
-    GetClientRect(h, &rc);
-    FillRc(dc, rc, ColPanel);
-    SetBkMode(dc, TRANSPARENT);
-    SetTextColor(dc, ColMuted);
-    HFONT o = (HFONT)SelectObject(dc, g_fUIBold);
-    TextOutW(dc, 12, 8, L"EXPLORER", lstrlenW(L"EXPLORER"));
-    SelectObject(dc, o);
-    HFONT f2 = MkFont(L"Segoe UI", 12, false);
-    HFONT o2 = (HFONT)SelectObject(dc, f2);
-    SetTextColor(dc, RGB(96, 103, 122));
-    TextOutW(dc, 100, 10, L"files \u2022 classes \u2022 projects", lstrlenW(L"files \u2022 classes \u2022 projects"));
-    SelectObject(dc, o2);
-    DeleteObject(f2);
-    EndPaint(h, &ps);
-    return 0;
-  }
-  return DefWindowProcW(h, msg, wp, lp);
-}
-
-// ---------------------------------------------------------------------------
-// find bar painting + buttons
+// find bar painting
 // ---------------------------------------------------------------------------
 static LRESULT CALLBACK FindBarProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
   if (msg == WM_PAINT) {
@@ -1274,8 +1228,66 @@ static LRESULT CALLBACK FindBarProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
 }
 
 // ---------------------------------------------------------------------------
+// layout
+// ---------------------------------------------------------------------------
+static int DragSide = 0, DragOut = 0;
+
+static void LayoutChildren() {
+  RECT rc;
+  GetClientRect(g_main, &rc);
+  int W = rc.right, H = rc.bottom;
+  int tool = 46;
+  int strip = 32;
+  int status = 26;
+  int findH = g_findVisible ? 40 : 0;
+  int sideH = H - tool - g_outH - status;
+  int editX = g_sideW + 5;
+  int editW = W - editX;
+  int outTop = H - status - g_outH;
+  int edTop = tool + findH;
+  MoveWindow(g_tab, 0, 0, W, tool, TRUE);
+  MoveWindow(g_sidehdr, 0, tool, g_sideW, strip, TRUE);
+  MoveWindow(g_tree, 0, tool + strip, g_sideW, sideH - strip, TRUE);
+  MoveWindow(g_gutter, editX, edTop, g_gutW, outTop - edTop, TRUE);
+  MoveWindow(g_editor, editX + g_gutW, edTop, editW - g_gutW, outTop - edTop, TRUE);
+  if (g_findVisible) MoveWindow(g_findBar, editX, tool, editW, 40, TRUE);
+  if (g_outH > strip) {
+    ShowWindow(g_outhdr, SW_SHOW);
+    ShowWindow(g_output, SW_SHOW);
+    MoveWindow(g_outhdr, editX, outTop, editW, strip, TRUE);
+    MoveWindow(g_output, editX, outTop + strip, editW, g_outH - strip, TRUE);
+    MoveWindow(g_state, editX + 86, outTop + 7, 170, 18, TRUE);
+  } else {
+    ShowWindow(g_outhdr, SW_HIDE);
+    ShowWindow(g_output, SW_HIDE);
+  }
+  int stW = 460;
+  MoveWindow(g_status, 0, H - status, W - stW, status, TRUE);
+  MoveWindow(g_statR, W - stW, H - status, stW, status, TRUE);
+  // toolbar buttons, right side of tab row
+  int by = 7;
+  int x = W - 116;
+  MoveWindow(GetDlgItem(g_main, IDB_RUN), x, by, 104, 32, TRUE);
+  x -= 64;   MoveWindow(GetDlgItem(g_main, IDB_NEW), x, by, 58, 32, TRUE);
+  x -= 80;   MoveWindow(GetDlgItem(g_main, IDB_OPEN), x, by, 74, 32, TRUE);
+  x -= 76;   MoveWindow(GetDlgItem(g_main, IDB_SAVE), x, by, 70, 32, TRUE);
+  x -= 98;   MoveWindow(GetDlgItem(g_main, IDB_SAVEAS), x, by, 92, 32, TRUE);
+  x -= 140;  MoveWindow(GetDlgItem(g_main, IDB_SNIP), x, by, 134, 32, TRUE);
+  MoveWindow(GetDlgItem(g_main, IDB_FOLDER), g_sideW - 150, tool + 3, 144, 26, TRUE);
+  InvalidateRect(g_main, NULL, TRUE);
+}
+
+// ---------------------------------------------------------------------------
 // main window proc
 // ---------------------------------------------------------------------------
+static void ZoomEditor(int delta) {
+  if (delta > 0 && g_zoom < 300) g_zoom += 15;
+  else if (delta < 0 && g_zoom > 70) g_zoom -= 15;
+  else if (delta == 0) g_zoom = 100;
+  SendMessageW(g_editor, EM_SETZOOM, (WPARAM)g_zoom, (LPARAM)100);
+  UpdateCaretStatus();
+}
+
 static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
   switch (msg) {
     case WM_SIZE:
@@ -1307,22 +1319,54 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_COMMAND: {
       int id = LOWORD(wp);
       int code = HIWORD(wp);
-      if (id == IDB_RUN && code == BN_CLICKED) RunCurrent();
-      else if (id == IDB_NEW && code == BN_CLICKED) NewFile();
-      else if (id == IDB_SAVE && code == BN_CLICKED) SaveCurrent(false);
-      else if (id == IDB_SAVEAS && code == BN_CLICKED) SaveCurrent(true);
-      else if (id == IDB_OPEN && code == BN_CLICKED) OpenFileDialog();
-      else if (id == IDB_SNIP && code == BN_CLICKED) ShowSnippetsMenu((HWND)lp);
-      else if (id == IDB_FOLDER && code == BN_CLICKED) OpenFolderDialog();
-      else if (id == IDB_FINDNEXT && code == BN_CLICKED) FindNext();
-      else if (id == IDB_FINDX && code == BN_CLICKED) ToggleFind(false);
-      else if (id == IDC_EDITOR && code == EN_CHANGE) {
+      if (id == IDC_EDITOR && code == EN_CHANGE) {
         g_dirty = true;
         UpdateTitle();
         SetTimer(h, TIMER_HL, 300, NULL);
         InvalidateRect(g_gutter, NULL, FALSE);
-      } else if (id == IDC_EDITOR && code == EN_SELCHANGE) {
+        break;
+      }
+      if (id == IDC_EDITOR && code == EN_SELCHANGE) {
         UpdateCaretStatus();
+        break;
+      }
+      switch (id) {
+        case IDB_RUN: RunCurrent(); break;
+        case IDB_NEW: NewFile(); break;
+        case IDB_SAVE: SaveCurrent(false); break;
+        case IDB_SAVEAS: SaveCurrent(true); break;
+        case IDB_OPEN: OpenFileDialog(); break;
+        case IDB_FOLDER: OpenFolderDialog(); break;
+        case IDB_SNIP: ShowSnippetsMenu((HWND)lp); break;
+        case IDB_FINDNEXT: FindNext(); break;
+        case IDB_FINDX: ToggleFind(false); break;
+        case M_SNIPPETS: ShowSnippetsMenu(NULL); break;
+        case M_FIND: ToggleFind(true); break;
+        case M_FINDCLOSE: ToggleFind(false); break;
+        case M_UNDO: SendMessageW(g_editor, EM_UNDO, 0, 0); SetFocus(g_editor); break;
+        case M_REDO: SendMessageW(g_editor, EM_REDO, 0, 0); SetFocus(g_editor); break;
+        case M_SELALL: SendMessageW(g_editor, EM_SETSEL, 0, (LPARAM)-1); SetFocus(g_editor); break;
+        case M_ZOOMIN: ZoomEditor(1); break;
+        case M_ZOOMOUT: ZoomEditor(-1); break;
+        case M_ZOOMRESET: ZoomEditor(0); break;
+        case M_TOGGLEOUT:
+          g_outH = (g_outH > 40) ? 0 : 190;
+          LayoutChildren();
+          break;
+        case M_ABOUT:
+          MessageBoxW(h,
+                      L"Saynaa Studio v3 \u2014 native C++ tactical IDE\n\n"
+                      L"Language runtime: saynaa.exe (Mahdiware/saynaa-lang, MIT)\n"
+                      L"Build: zig c++ \u2192 x86_64-windows-gnu | PCRE2 static\n\n"
+                      L"Shortcuts:\n  F5 run/stop  \u2022  Ctrl+S save  \u2022  Ctrl+Shift+S save as\n"
+                      L"  Ctrl+N new  \u2022  Ctrl+O open  \u2022  Ctrl+F find\n"
+                      L"  Ctrl+wheel font zoom\n\n"
+                      L"Telegram: https://t.me/NuLimit",
+                      L"About Saynaa Studio", MB_OK | MB_ICONINFORMATION);
+          break;
+        case M_EXIT:
+          if (ConfirmDiscard()) DestroyWindow(h);
+          break;
       }
       break;
     }
@@ -1337,7 +1381,42 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_NOTIFY: {
       NMHDR* nm = (NMHDR*)lp;
       if (nm->idFrom == IDC_TREE && nm->code == NM_DBLCLK) {
-        OpenTreeSelection();
+        HTREEITEM hSel = TreeView_GetSelection(g_tree);
+        if (!hSel) return 0;
+        TVITEMW it;
+        ZeroMemory(&it, sizeof(it));
+        it.mask = TVIF_PARAM | TVIF_HANDLE;
+        it.hItem = hSel;
+        TreeView_GetItem(g_tree, &it);
+        if (!it.lParam) return 0;
+        std::wstring path = (wchar_t*)it.lParam;
+        DWORD attr = GetFileAttributesW(path.c_str());
+        if (attr == INVALID_FILE_ATTRIBUTES) return 0;
+        if (attr & FILE_ATTRIBUTE_DIRECTORY) {
+          TreeView_Expand(g_tree, hSel, TVE_TOGGLE);
+          return 0;
+        }
+        std::wstring low = LowerCopy(path);
+        if (low.size() >= 4 && low.rfind(L".syp") == low.size() - 4) {
+          std::wstring destRoot = DirOf(path) + L"\\" + StemOf(path);
+          std::wstring outDir;
+          AppendOutput(L"[project] extracting ");
+          AppendOutput(BaseName(path).c_str());
+          AppendOutput(L" ...\n");
+          if (ExtractSyp(path, destRoot, outDir)) {
+            AppendOutput(L"[project] loaded into explorer: ");
+            AppendOutput(outDir.c_str());
+            AppendOutput(L"\n");
+            FillTree(outDir);
+            std::wstring mainSa = outDir + L"\\main.sa";
+            if (GetFileAttributesW(mainSa.c_str()) != INVALID_FILE_ATTRIBUTES)
+              OpenPath(mainSa);
+          } else {
+            AppendOutput(L"[project] extraction FAILED\n");
+          }
+          return 0;
+        }
+        OpenPath(path);
         return 0;
       }
       if (nm->idFrom == IDC_TREE && nm->code == NM_RCLICK) {
@@ -1386,8 +1465,8 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
       int y = GET_Y_LPARAM(lp);
       RECT rc;
       GetClientRect(h, &rc);
-      int hdr = 60;
-      if (x >= g_sideW - 2 && x <= g_sideW + 3 && y > hdr &&
+      int tool = 46;
+      if (x >= g_sideW - 2 && x <= g_sideW + 3 && y > tool &&
           y < rc.bottom - g_outH - 28) {
         DragSide = 1;
         SetCapture(h);
@@ -1433,8 +1512,25 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
       HDROP drop = (HDROP)wp;
       wchar_t file[MAX_PATH] = L"";
       if (DragQueryFileW(drop, 0, file, MAX_PATH)) {
-        RouteOpen(file);
-        FillTree(DirOf(file));
+        std::wstring low = LowerCopy(file);
+        DWORD attr = GetFileAttributesW(file);
+        if (attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_DIRECTORY)) {
+          FillTree(file);
+        } else if (low.size() >= 4 && low.rfind(L".syp") == low.size() - 4) {
+          std::wstring destRoot = DirOf(file) + L"\\" + StemOf(file);
+          std::wstring outDir;
+          if (ExtractSyp(file, destRoot, outDir)) {
+            FillTree(outDir);
+            std::wstring mainSa = outDir + L"\\main.sa";
+            if (GetFileAttributesW(mainSa.c_str()) != INVALID_FILE_ATTRIBUTES)
+              OpenPath(mainSa);
+          } else {
+            AppendOutput(L"[project] extraction FAILED\n");
+          }
+        } else {
+          OpenPath(file);
+          FillTree(DirOf(file));
+        }
       }
       DragFinish(drop);
       return 0;
@@ -1455,18 +1551,27 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         SetBkColor(dc, ColEditor);
         return (LRESULT)g_brEditorBg;
       }
+      if (ctl == g_status || ctl == g_statR) {
+        SetTextColor(dc, RGB(255, 255, 255));
+        SetBkColor(dc, ColAccent);
+        return (LRESULT)g_brStatusBlue;
+      }
       if (ctl == g_state) {
         SetTextColor(dc, ColGreen);
         SetBkColor(dc, ColPanel);
         return (LRESULT)g_brPanel;
       }
-      if (ctl == g_status || ctl == g_sidehdr || ctl == g_outhdr ||
-          ctl == g_tree) {
-        SetTextColor(dc, ctl == g_status ? ColMuted : ColText);
+      if (ctl == g_status || ctl == g_sidehdr || ctl == g_outhdr || ctl == g_tree) {
+        SetTextColor(dc, ctl == g_tree ? ColText : ColMuted);
         SetBkColor(dc, ColPanel);
         return (LRESULT)g_brPanel;
       }
       SetTextColor(dc, ColText);
+      SetBkColor(dc, ColBg);
+      return (LRESULT)g_brBgCache;
+    }
+    case WM_CTLCOLORBTN: {
+      HDC dc = (HDC)wp;
       SetBkColor(dc, ColBg);
       return (LRESULT)g_brBgCache;
     }
@@ -1475,6 +1580,51 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
       return 0;
   }
   return DefWindowProcW(h, msg, wp, lp);
+}
+
+// ---------------------------------------------------------------------------
+// menu bar (VS Code style, dark via uxtheme)
+// ---------------------------------------------------------------------------
+static HMENU BuildMenuBar() {
+  HMENU bar = CreateMenu();
+  HMENU mFile = CreatePopupMenu();
+  AppendMenuW(mFile, MF_STRING, IDB_NEW, L"New File\tCtrl+N");
+  AppendMenuW(mFile, MF_SEPARATOR, 0, NULL);
+  AppendMenuW(mFile, MF_STRING, IDB_OPEN, L"Open File / Project...\tCtrl+O");
+  AppendMenuW(mFile, MF_STRING, IDB_FOLDER, L"Open Folder...");
+  AppendMenuW(mFile, MF_SEPARATOR, 0, NULL);
+  AppendMenuW(mFile, MF_STRING, IDB_SAVE, L"Save\tCtrl+S");
+  AppendMenuW(mFile, MF_STRING, IDB_SAVEAS, L"Save As...\tCtrl+Shift+S");
+  AppendMenuW(mFile, MF_SEPARATOR, 0, NULL);
+  AppendMenuW(mFile, MF_STRING, M_EXIT, L"Exit");
+  AppendMenuW(bar, MF_POPUP, (UINT_PTR)mFile, L"File");
+
+  HMENU mEdit = CreatePopupMenu();
+  AppendMenuW(mEdit, MF_STRING, M_UNDO, L"Undo\tCtrl+Z");
+  AppendMenuW(mEdit, MF_STRING, M_REDO, L"Redo\tCtrl+Y");
+  AppendMenuW(mEdit, MF_SEPARATOR, 0, NULL);
+  AppendMenuW(mEdit, MF_STRING, M_FIND, L"Find\tCtrl+F");
+  AppendMenuW(mEdit, MF_STRING, M_SELALL, L"Select All\tCtrl+A");
+  AppendMenuW(bar, MF_POPUP, (UINT_PTR)mEdit, L"Edit");
+
+  HMENU mView = CreatePopupMenu();
+  AppendMenuW(mView, MF_STRING, M_ZOOMIN, L"Font Zoom In\tCtrl+=");
+  AppendMenuW(mView, MF_STRING, M_ZOOMOUT, L"Font Zoom Out\tCtrl+-");
+  AppendMenuW(mView, MF_STRING, M_ZOOMRESET, L"Reset Zoom");
+  AppendMenuW(mView, MF_SEPARATOR, 0, NULL);
+  AppendMenuW(mView, MF_STRING, M_TOGGLEOUT, L"Toggle Output Panel");
+  AppendMenuW(bar, MF_POPUP, (UINT_PTR)mView, L"View");
+
+  HMENU mRun = CreatePopupMenu();
+  AppendMenuW(mRun, MF_STRING, IDB_RUN, L"Run / Stop\tF5");
+  AppendMenuW(mRun, MF_SEPARATOR, 0, NULL);
+  AppendMenuW(mRun, MF_STRING, M_SNIPPETS, L"Insert Snippet...");
+  AppendMenuW(bar, MF_POPUP, (UINT_PTR)mRun, L"Run");
+
+  HMENU mHelp = CreatePopupMenu();
+  AppendMenuW(mHelp, MF_STRING, M_ABOUT, L"About Saynaa Studio");
+  AppendMenuW(bar, MF_POPUP, (UINT_PTR)mHelp, L"Help");
+  return bar;
 }
 
 // ---------------------------------------------------------------------------
@@ -1490,6 +1640,17 @@ int APIENTRY wWinMain(HINSTANCE hInst, HINSTANCE, LPWSTR, int nCmdShow) {
   InitCommonControlsEx(&icc);
   if (!LoadLibraryW(L"MsftEdit.dll")) return 1;
 
+  // dark menus + dark context menus (Win10 1809+/Win11)
+  typedef DWORD (WINAPI *SetPrefFn)(DWORD);
+  typedef DWORD (WINAPI *FlushFn)(void);
+  HMODULE ux = LoadLibraryW(L"uxtheme.dll");
+  if (ux) {
+    SetPrefFn setPref = (SetPrefFn)GetProcAddress(ux, MAKEINTRESOURCEA(135));
+    FlushFn flushThemes = (FlushFn)GetProcAddress(ux, MAKEINTRESOURCEA(136));
+    if (setPref) setPref(2);  // ForceDark
+    if (flushThemes) flushThemes();
+  }
+
   g_fUI = MkFont(L"Segoe UI", 14, false);
   g_fUIBold = MkFont(L"Segoe UI", 14, true);
   g_fCode = MkFont(L"Consolas", 16, false);
@@ -1499,6 +1660,7 @@ int APIENTRY wWinMain(HINSTANCE hInst, HINSTANCE, LPWSTR, int nCmdShow) {
   g_brPanel = MkBrush(ColPanel);
   g_brEditorBg = MkBrush(ColEditor);
   g_brBgCache = MkBrush(ColBg);
+  g_brStatusBlue = MkBrush(ColAccent);
 
   WNDCLASSW wc;
   ZeroMemory(&wc, sizeof(wc));
@@ -1509,14 +1671,14 @@ int APIENTRY wWinMain(HINSTANCE hInst, HINSTANCE, LPWSTR, int nCmdShow) {
   wc.lpszClassName = L"SaynaaStudioMain";
   wc.style = CS_HREDRAW | CS_VREDRAW;
   RegisterClassW(&wc);
-  WNDCLASSW wh;
-  ZeroMemory(&wh, sizeof(wh));
-  wh.lpfnWndProc = HeaderProc;
-  wh.hInstance = hInst;
-  wh.hCursor = LoadCursor(NULL, IDC_ARROW);
-  wh.hbrBackground = NULL;
-  wh.lpszClassName = L"SaynaaStudioHeader";
-  RegisterClassW(&wh);
+  WNDCLASSW wtb;
+  ZeroMemory(&wtb, sizeof(wtb));
+  wtb.lpfnWndProc = TabStripProc;
+  wtb.hInstance = hInst;
+  wtb.hCursor = LoadCursor(NULL, IDC_ARROW);
+  wtb.hbrBackground = NULL;
+  wtb.lpszClassName = L"SaynaaStudioTab";
+  RegisterClassW(&wtb);
   WNDCLASSW wsh;
   ZeroMemory(&wsh, sizeof(wsh));
   wsh.lpfnWndProc = SideHdrProc;
@@ -1550,35 +1712,36 @@ int APIENTRY wWinMain(HINSTANCE hInst, HINSTANCE, LPWSTR, int nCmdShow) {
   wgu.lpszClassName = L"SaynaaStudioGutter";
   RegisterClassW(&wgu);
 
-  g_main = CreateWindowExW(WS_EX_APPWINDOW, L"SaynaaStudioMain",
-                           L"Saynaa Studio v2 \u2014 native c++ tactical ide",
+  g_main = CreateWindowExW(0, L"SaynaaStudioMain",
+                           L"Saynaa Studio \u2014 native c++ ide",
                            WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, 1300,
                            880, NULL, NULL, hInst, NULL);
   DragAcceptFiles(g_main, TRUE);
 
-  g_header = CreateWindowExW(0, L"SaynaaStudioHeader", L"", WS_CHILD | WS_VISIBLE, 0,
-                             0, 100, 60, g_main, NULL, hInst, NULL);
-
-  // toolbar buttons (children of main, hover-skinned)
-  struct BtnDef { int id; const wchar_t* text; int w; };
-  BtnDef defs[] = {
-    { IDB_RUN, L"\u25B6  RUN", 112 },
-    { IDB_NEW, L"NEW", 70 },
-    { IDB_OPEN, L"OPEN", 80 },
-    { IDB_SAVE, L"SAVE", 76 },
-    { IDB_SAVEAS, L"SAVE AS", 96 },
-    { IDB_SNIP, L"SNIPPETS \u25BE", 138 },
+  // menu bar + accelerators
+  SetMenu(g_main, BuildMenuBar());
+  ACCEL accs[] = {
+    { FVIRTKEY, VK_F5, IDB_RUN },
+    { (BYTE)(FVIRTKEY | FCONTROL), 'S', IDB_SAVE },
+    { (BYTE)(FVIRTKEY | FCONTROL | FSHIFT), 'S', IDB_SAVEAS },
+    { (BYTE)(FVIRTKEY | FCONTROL), 'N', IDB_NEW },
+    { (BYTE)(FVIRTKEY | FCONTROL), 'O', IDB_OPEN },
+    { (BYTE)(FVIRTKEY | FCONTROL), 'F', M_FIND },
+    { (BYTE)(FVIRTKEY | FCONTROL), 'Z', M_UNDO },
+    { (BYTE)(FVIRTKEY | FCONTROL), 'Y', M_REDO },
+    { (BYTE)(FVIRTKEY | FCONTROL), 'A', M_SELALL },
   };
-  for (int i = 0; i < 6; i++) {
-    HWND b = CreateWindowW(L"BUTTON", defs[i].text,
-                           WS_CHILD | WS_VISIBLE | BS_OWNERDRAW, 0, 0,
-                           defs[i].w, 36, g_main, (HMENU)(INT_PTR)defs[i].id,
-                           hInst, NULL);
-    SetWindowLongPtrW(b, GWLP_WNDPROC, (LONG_PTR)BtnProc);
-  }
+  g_hAccel = CreateAcceleratorTableW(accs, 9);
+
+  g_tab = CreateWindowExW(0, L"SaynaaStudioTab", L"", WS_CHILD | WS_VISIBLE, 0, 0,
+                          100, 46, g_main, (HMENU)(INT_PTR)IDC_TAB, hInst, NULL);
   g_sidehdr = CreateWindowExW(0, L"SaynaaStudioSideHdr", L"", WS_CHILD | WS_VISIBLE,
-                              0, 0, 100, 34, g_main, (HMENU)(INT_PTR)IDC_SIDEHDR,
+                              0, 0, 100, 32, g_main, (HMENU)(INT_PTR)IDC_SIDEHDR,
                               hInst, NULL);
+  HWND fo = CreateWindowW(L"BUTTON", L"OPEN FOLDER",
+                          WS_CHILD | WS_VISIBLE | BS_OWNERDRAW, 0, 0, 144, 26,
+                          g_main, (HMENU)(INT_PTR)IDB_FOLDER, hInst, NULL);
+  SetWindowLongPtrW(fo, GWLP_WNDPROC, (LONG_PTR)BtnProc);
   g_tree = CreateWindowExW(0, WC_TREEVIEWW, L"",
                            WS_CHILD | WS_VISIBLE | WS_TABSTOP | TVS_HASBUTTONS |
                                TVS_SHOWSELALWAYS | TVS_FULLROWSELECT |
@@ -1590,14 +1753,8 @@ int APIENTRY wWinMain(HINSTANCE hInst, HINSTANCE, LPWSTR, int nCmdShow) {
   TreeView_SetItemHeight(g_tree, 26);
   SendMessageW(g_tree, WM_SETFONT, (WPARAM)g_fUI, TRUE);
 
-  HWND fo = CreateWindowW(L"BUTTON", L"OPEN FOLDER",
-                          WS_CHILD | WS_VISIBLE | BS_OWNERDRAW, 0, 0, 150, 26,
-                          g_main, (HMENU)(INT_PTR)IDB_FOLDER, hInst, NULL);
-  SetWindowLongPtrW(fo, GWLP_WNDPROC, (LONG_PTR)BtnProc);
-
-  g_findBar = CreateWindowExW(0, L"SaynaaStudioFindBar", L"",
-                              WS_CHILD | WS_VISIBLE, 0, 0, 100, 42, g_main, NULL,
-                              hInst, NULL);
+  g_findBar = CreateWindowExW(0, L"SaynaaStudioFindBar", L"", WS_CHILD, 0, 0, 100,
+                              40, g_main, NULL, hInst, NULL);
   g_findEdit = CreateWindowExW(0, L"EDIT", L"",
                                WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL, 0, 0, 100,
                                28, g_findBar, (HMENU)(INT_PTR)IDC_FINDEDIT, hInst,
@@ -1613,15 +1770,13 @@ int APIENTRY wWinMain(HINSTANCE hInst, HINSTANCE, LPWSTR, int nCmdShow) {
                               WS_CHILD | WS_VISIBLE | BS_OWNERDRAW, 0, 0, 34, 28,
                               g_findBar, (HMENU)(INT_PTR)IDB_FINDX, hInst, NULL);
   SetWindowLongPtrW(fclose, GWLP_WNDPROC, (LONG_PTR)BtnProc);
-  ShowWindow(g_findBar, SW_HIDE);
-  g_findVisible = false;
 
   g_gutter = CreateWindowExW(0, L"SaynaaStudioGutter", L"", WS_CHILD | WS_VISIBLE, 0,
                              0, g_gutW, 100, g_main, (HMENU)(INT_PTR)IDC_GUTTER,
                              hInst, NULL);
   g_editor = CreateWindowExW(
       0, MSFTEDIT_CLASS,
-      L"# saynaa studio v2\n# - open a project (.syp) via OPEN\n# - double-click files in the left EXPLORER\n# - press F5 to run  |  Ctrl+F find  |  Ctrl+wheel font zoom\n",
+      L"# saynaa studio v3 \u2014 vs code dark+\n# open a project (.syp) or folder, double-click files, press F5\n# Ctrl+F find  |  Ctrl+wheel font zoom  |  full menu bar on top\n",
       WS_CHILD | WS_VISIBLE | WS_VSCROLL | WS_HSCROLL | ES_MULTILINE |
           ES_AUTOVSCROLL | ES_AUTOHSCROLL | ES_WANTRETURN | ES_NOHIDESEL,
       0, 0, 100, 100, g_main, (HMENU)(INT_PTR)IDC_EDITOR, hInst, NULL);
@@ -1631,8 +1786,9 @@ int APIENTRY wWinMain(HINSTANCE hInst, HINSTANCE, LPWSTR, int nCmdShow) {
   CHARFORMAT2W cf;
   ZeroMemory(&cf, sizeof(cf));
   cf.cbSize = sizeof(cf);
-  cf.dwMask = CFM_COLOR | CFM_FACE | CFM_SIZE;
+  cf.dwMask = CFM_COLOR | CFM_FACE | CFM_SIZE | CFM_BACKCOLOR;
   cf.crTextColor = SynDefault;
+  cf.crBackColor = ColEditor;
   cf.yHeight = 320;
   lstrcpyW(cf.szFaceName, L"Consolas");
   SendMessageW(g_editor, EM_SETCHARFORMAT, SCF_ALL, (LPARAM)&cf);
@@ -1640,7 +1796,7 @@ int APIENTRY wWinMain(HINSTANCE hInst, HINSTANCE, LPWSTR, int nCmdShow) {
   g_editProc = (WNDPROC)SetWindowLongPtrW(g_editor, GWLP_WNDPROC, (LONG_PTR)EditProc);
 
   g_outhdr = CreateWindowExW(0, L"SaynaaStudioOutHdr", L"", WS_CHILD | WS_VISIBLE, 0,
-                             0, 100, 34, g_main, (HMENU)(INT_PTR)IDC_OUTHDR, hInst,
+                             0, 100, 32, g_main, (HMENU)(INT_PTR)IDC_OUTHDR, hInst,
                              NULL);
   g_output = CreateWindowExW(0, L"EDIT", L"",
                              WS_CHILD | WS_VISIBLE | WS_VSCROLL | ES_MULTILINE |
@@ -1651,18 +1807,35 @@ int APIENTRY wWinMain(HINSTANCE hInst, HINSTANCE, LPWSTR, int nCmdShow) {
   SendMessageW(g_output, EM_SETBKCOLOR, 0, (LPARAM)ColEditor);
 
   g_state = CreateWindowW(L"STATIC", L"  \u25CF idle", WS_CHILD | WS_VISIBLE, 0, 0,
-                          100, 20, g_main, (HMENU)(INT_PTR)IDC_STATE, hInst, NULL);
+                          100, 18, g_main, (HMENU)(INT_PTR)IDC_STATE, hInst, NULL);
   SendMessageW(g_state, WM_SETFONT, (WPARAM)g_fSmall, TRUE);
 
-  g_status = CreateWindowW(L"STATIC",
-                           L"  ready   |   open a .syp project or folder, press F5",
-                           WS_CHILD | WS_VISIBLE, 0, 0, 100, 28, g_main,
-                           (HMENU)(INT_PTR)IDC_STATUS, hInst, NULL);
-  SendMessageW(g_status, WM_SETFONT, (WPARAM)g_fUI, TRUE);
+  g_status = CreateWindowW(L"STATIC", L"  ready", WS_CHILD | WS_VISIBLE, 0, 0, 100,
+                           26, g_main, (HMENU)(INT_PTR)IDC_STATUS, hInst, NULL);
+  SendMessageW(g_status, WM_SETFONT, (WPARAM)g_fSmall, TRUE);
+  g_statR = CreateWindowW(L"STATIC", L"Ln 1, Col 1      UTF-8      zoom 100%      Saynaa",
+                          WS_CHILD | WS_VISIBLE | SS_RIGHT, 0, 0, 100, 26, g_main,
+                          (HMENU)(INT_PTR)IDC_STATR, hInst, NULL);
+  SendMessageW(g_statR, WM_SETFONT, (WPARAM)g_fSmall, TRUE);
 
   LayoutChildren();
   ShowWindow(g_main, nCmdShow);
   UpdateWindow(g_main);
+
+  // dark title bar + border + text (Win11; silently ignored on Win10)
+  typedef HRESULT (WINAPI *DwmAttrFn)(HWND, DWORD, LPCVOID, DWORD);
+  HMODULE dwm = LoadLibraryW(L"dwmapi.dll");
+  if (dwm) {
+    DwmAttrFn fn = (DwmAttrFn)GetProcAddress(dwm, "DwmSetWindowAttribute");
+    if (fn) {
+      COLORREF cap = ColBg;
+      fn(g_main, 35, &cap, sizeof(COLORREF));  // caption color
+      COLORREF brd = ColBorder;
+      fn(g_main, 34, &brd, sizeof(COLORREF));  // border color
+      COLORREF txt = RGB(230, 233, 240);
+      fn(g_main, 36, &txt, sizeof(COLORREF));  // caption text
+    }
+  }
 
   std::wstring ex = ExeDir() + L"\\examples";
   if (GetFileAttributesW(ex.c_str()) != INVALID_FILE_ATTRIBUTES) FillTree(ex);
@@ -1671,6 +1844,7 @@ int APIENTRY wWinMain(HINSTANCE hInst, HINSTANCE, LPWSTR, int nCmdShow) {
 
   MSG m;
   while (GetMessageW(&m, NULL, 0, 0)) {
+    if (g_hAccel && TranslateAcceleratorW(g_main, g_hAccel, &m)) continue;
     TranslateMessage(&m);
     DispatchMessageW(&m);
   }
