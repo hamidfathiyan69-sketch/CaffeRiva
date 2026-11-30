@@ -31,13 +31,21 @@ exec 9>>"$state/operation.lock"
 flock -n 9 || { echo 'Close the existing panel before installing/updating it.' >&2; exit 1; }
 stage="$(mktemp -d "$parent/.cafferiva-panel.XXXXXXXX")"
 trap 'if [ -n "${stage:-}" ] && [ -d "$stage" ]; then rmdir "$stage" 2>/dev/null || true; fi' EXIT
-for file in core.py app.py node-toolchain.sh README.fa.md; do
+for file in core.py app.py rtl.py node-toolchain.sh README.fa.md; do
     [ -f "$source_dir/$file" ] && [ ! -L "$source_dir/$file" ] || { echo "Missing source file: $file" >&2; exit 1; }
     cp -- "$source_dir/$file" "$stage/$file"
 done
+[ -d "$source_dir/vendor" ] && [ ! -L "$source_dir/vendor" ] || { echo 'Missing display dependencies.' >&2; exit 1; }
+if find "$source_dir/vendor" -type l -print -quit | grep -q .; then
+    echo 'Unexpected symlink in display dependencies.' >&2; exit 1
+fi
+cp -R -- "$source_dir/vendor" "$stage/vendor"
+find "$stage/vendor" -type d -exec chmod 700 {} +
+find "$stage/vendor" -type f -exec chmod 600 {} +
 chmod 700 "$stage" "$stage/node-toolchain.sh"
-chmod 600 "$stage/core.py" "$stage/app.py" "$stage/README.fa.md"
-/usr/bin/python3 -m py_compile "$stage/core.py" "$stage/app.py"
+chmod 600 "$stage/core.py" "$stage/app.py" "$stage/rtl.py" "$stage/README.fa.md"
+/usr/bin/python3 -m py_compile "$stage/core.py" "$stage/app.py" "$stage/rtl.py"
+PYTHONPATH="$stage" /usr/bin/python3 -c 'from rtl import visual; assert visual("سلام") != "سلام"'
 # Keep the previous app code only. Never move/delete project, VM or user reports.
 if [ -e "$target" ]; then
     [ -d "$target" ] || { echo 'Unexpected install target.' >&2; exit 1; }

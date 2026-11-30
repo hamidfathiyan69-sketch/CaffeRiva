@@ -18,7 +18,7 @@ import urllib.request
 from dataclasses import dataclass, asdict
 from datetime import datetime, timezone
 
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 REPOSITORY = "https://github.com/hamidfathiyan69-sketch/CaffeRiva.git"
 BRANCH = "arena/88b7cdb6-cafferiva"
 PACKAGES = ("git", "curl", "ca-certificates", "xz-utils")

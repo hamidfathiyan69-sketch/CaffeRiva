@@ -9,13 +9,15 @@ from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / 'scripts/mint-control-center'
 TARGET = ROOT / 'virtual-machines/packages/CaffeRiva-Mint-Control-Center.zip'
-FILES = ('app.py', 'core.py', 'node-toolchain.sh', 'install.sh', 'README.fa.md')
+FILES = ('app.py', 'core.py', 'node-toolchain.sh', 'install.sh', 'README.fa.md', 'rtl.py')
 
 
 def build():
     output = BytesIO()
     with ZipFile(output, 'w', compression=ZIP_DEFLATED) as archive:
-        for name in FILES:
+        vendor = sorted(str(p.relative_to(SOURCE)) for p in (SOURCE / 'vendor').rglob('*')
+                        if p.is_file() and '__pycache__' not in p.parts and p.suffix != '.pyc')
+        for name in (*FILES, *vendor):
             info = ZipInfo('CaffeRiva-Mint-Control-Center/' + name, date_time=(2026, 11, 29, 0, 0, 0))
             info.create_system = 3
             info.external_attr = (0o100755 if name.endswith('.sh') else 0o100644) << 16

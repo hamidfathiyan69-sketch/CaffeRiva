@@ -3,3 +3,7 @@ virtual-machines/**/*.cmd text eol=crlf
 virtual-machines/**/*.ps1 text eol=lf
 virtual-machines/**/*.py text eol=lf
 virtual-machines/packages/*.zip -text
+
+# Preserve upstream notices verbatim: RST headings are not merge conflicts.
+scripts/mint-control-center/vendor/licenses/*/AUTHORS.rst conflict-marker-size=32
+scripts/mint-control-center/vendor/licenses/*/METADATA whitespace=-blank-at-eof

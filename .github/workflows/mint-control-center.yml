@@ -24,5 +24,11 @@ jobs:
           python-version: '3.12'
       - run: python3 -m unittest discover -s scripts/mint-control-center/tests -v
       - run: bash -n scripts/mint-control-center/install.sh scripts/mint-control-center/node-toolchain.sh
-      - run: python3 -m py_compile scripts/mint-control-center/core.py scripts/mint-control-center/app.py
+      - run: python3 -m py_compile scripts/mint-control-center/core.py scripts/mint-control-center/app.py scripts/mint-control-center/rtl.py
       - run: python3 scripts/package_mint_control_center.py --check
+      - name: Install Tk and virtual display for real widget smoke tests
+        run: sudo apt-get update && sudo apt-get install -y python3-tk xvfb
+      - name: Run all tests including Tk widgets
+        run: xvfb-run -a /usr/bin/python3 -m unittest discover -s scripts/mint-control-center/tests -v
+        env:
+          REQUIRE_TK_TESTS: '1'
