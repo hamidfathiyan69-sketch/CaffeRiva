@@ -7,7 +7,7 @@ $tokens = $null
 $parseErrors = $null
 $ast = [Management.Automation.Language.Parser]::ParseFile($path, [ref]$tokens, [ref]$parseErrors)
 if ($parseErrors.Count -gt 0) { throw 'Clipboard script parse failed.' }
-foreach ($name in @('Get-ClipboardArguments','ConvertTo-ClipboardUi','ConvertTo-ClipboardHtml','Set-ClipboardCompose','Get-OwnedStoppedContainer')) {
+foreach ($name in @('Get-ClipboardArguments','ConvertTo-ClipboardUi','Set-ClipboardCompose','Get-OwnedStoppedContainer')) {
     $functions = @($ast.FindAll({ param($node)
         $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name
     }, $true))
@@ -20,16 +20,13 @@ function Assert-Fails {
     try { & $Operation | Out-Null } catch { $failed = $true }
     if (-not $failed) { throw 'An unsupported or unsafe configuration was accepted.' }
 }
-$fixture = "// upstream license`nawait UI.rfb.sendText(text);`n// preserve this"
+$fixture = "// upstream license`nawait UI.rfb.sendText(text);`nopenClipboardPanel() {`n// preserve this"
 $patched = ConvertTo-ClipboardUi $fixture
-if ($patched -cne $fixture.Replace('await UI.rfb.sendText(text);','UI.rfb.clipboardPasteFrom(text);')) { throw 'Unexpected UI patch.' }
+if ($patched -notmatch 'UI.rfb.clipboardPasteFrom' -or $patched -match 'await UI.rfb.sendText' -or $patched -notmatch 'Arena text clipboard hint' -or -not $patched.StartsWith('// upstream license') -or -not $patched.EndsWith('// preserve this')) { throw 'Unexpected UI patch.' }
 if ((ConvertTo-ClipboardUi $patched) -cne $patched) { throw 'UI patch is not idempotent.' }
 Assert-Fails { ConvertTo-ClipboardUi 'unknown UI' }
 Assert-Fails { ConvertTo-ClipboardUi ($fixture + $fixture) }
-$html = ConvertTo-ClipboardHtml 'prefix Text entered below will be sent as keystrokes. suffix'
-if (-not $html.StartsWith('prefix ') -or -not $html.EndsWith(' suffix') -or $html -notmatch 'no automatic host clipboard access') { throw 'Unexpected HTML patch.' }
-if ((ConvertTo-ClipboardHtml $html) -cne $html) { throw 'HTML patch is not idempotent.' }
-Assert-Fails { ConvertTo-ClipboardHtml 'unknown HTML' }
+Assert-Fails { ConvertTo-ClipboardUi 'await UI.rfb.sendText(text); unknown panel' }
 $source = Get-Content -LiteralPath (Join-Path $root 'linux\compose.yaml') -Raw
 $compose = $source | ConvertFrom-Json
 Set-ClipboardCompose $compose
@@ -37,7 +34,15 @@ $once = $compose | ConvertTo-Json -Depth 30
 Set-ClipboardCompose $compose
 if (($compose | ConvertTo-Json -Depth 30) -cne $once) { throw 'Compose configuration is not idempotent.' }
 $machine = $compose.services.machine
-if ($machine.volumes.Count -ne 4 -or $machine.environment.ARGUMENTS -notmatch 'clipboard=on,mouse=off' -or $machine.environment.ARGUMENTS -notmatch 'com.redhat.spice.0') { throw 'Clipboard connection or mounts missing.' }
+if ($machine.volumes.Count -ne 3 -or $machine.environment.ARGUMENTS -notmatch 'clipboard=on,mouse=off' -or $machine.environment.ARGUMENTS -notmatch 'com.redhat.spice.0') { throw 'Clipboard connection or mounts missing.' }
+# Migrate the failing 1.0.0 setup. HTML must NOT be a bind mount, even read-write:
+# upstream audio.sh uses sed -i, which atomically renames over vnc.html.
+$legacy = $source | ConvertFrom-Json
+$legacy.services.machine.environment | Add-Member NoteProperty ARGUMENTS (Get-ClipboardArguments)
+$legacy.services.machine.volumes += @('./.clipboard/ui.js:/usr/share/novnc/app/ui.js:ro', './.clipboard/vnc.html:/usr/share/novnc/vnc.html:ro')
+Set-ClipboardCompose $legacy
+if (($legacy | ConvertTo-Json -Depth 30) -cne $once) { throw 'Legacy HTML mount was not safely removed.' }
+if (@($legacy.services.machine.volumes | Where-Object { $_ -like '*:/usr/share/novnc/vnc.html*' }).Count -ne 0) { throw 'HTML is still mounted.' }
 # Removing only the added settings must exactly recover the original config.
 $machine.environment.PSObject.Properties.Remove('ARGUMENTS')
 $machine.volumes = @('./storage:/storage', './shared:/shared')

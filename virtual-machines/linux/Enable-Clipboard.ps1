@@ -1,4 +1,4 @@
-# Clipboard add-on 1.0.0. Run ONLY after guest shutdown; never deletes VM data.
+# Clipboard add-on 1.0.1. Run ONLY after guest shutdown; never deletes VM data.
 [CmdletBinding()]
 param([string]$ProjectRoot = $PSScriptRoot)
 Set-StrictMode -Version Latest
@@ -15,18 +15,20 @@ function ConvertTo-ClipboardUi {
     $new = 'UI.rfb.clipboardPasteFrom(text);'
     if ($Text.Contains($old)) {
         if ([regex]::Matches($Text, [regex]::Escape($old)).Count -ne 1) { throw 'Unexpected noVNC send handler; no configuration was applied.' }
-        return $Text.Replace($old, $new)
+        $Text = $Text.Replace($old, $new)
+    } elseif (-not $Text.Contains($new)) {
+        throw 'Unsupported noVNC UI. Its send handler must be reviewed before patching.'
     }
-    if ($Text.Contains($new)) { return $Text }
-    throw 'Unsupported noVNC UI. Its send handler must be reviewed before patching.'
-}
-function ConvertTo-ClipboardHtml {
-    param([string]$Text)
-    $old = 'Text entered below will be sent as keystrokes.'
-    $new = 'Paste text here and click Send to set the Linux clipboard, then paste inside Linux. Copied Linux text appears here; select it and press Ctrl+C to copy to Windows. Text only; no automatic host clipboard access.'
-    if ($Text.Contains($old)) { return $Text.Replace($old, $new) }
-    if ($Text.Contains($new)) { return $Text }
-    throw 'Unsupported noVNC HTML. Review the clipboard panel before patching.'
+    # Update the panel hint at runtime, without mounting vnc.html. Upstream's
+    # audio.sh must be able to sed -i (rename) that HTML during every startup.
+    $marker = '// Arena text clipboard hint'
+    $anchor = 'openClipboardPanel() {'
+    if (-not $Text.Contains($marker)) {
+        if ([regex]::Matches($Text, [regex]::Escape($anchor)).Count -ne 1) { throw 'Unsupported noVNC clipboard panel.' }
+        $hint = "openClipboardPanel() {`n        $marker`n        const hint = document.querySelector('#noVNC_clipboard .noVNC_subheading');`n        if (hint) { hint.textContent = 'Send sets the Linux clipboard; paste inside Linux. Copied Linux text appears here: select it and press Ctrl+C for Windows. Text only.'; }"
+        $Text = $Text.Replace($anchor, $hint)
+    }
+    return $Text
 }
 function Set-ClipboardCompose {
     param($Compose)
@@ -36,10 +38,13 @@ function Set-ClipboardCompose {
     if (@($machine.ports).Count -ne 1 -or $machine.ports[0] -ne '127.0.0.1:8007:8006') { throw 'Unexpected viewer ports; keep the viewer local.' }
     $arguments = $machine.environment.PSObject.Properties['ARGUMENTS']
     if ($null -ne $arguments -and [string]$arguments.Value -notin @('', (Get-ClipboardArguments))) { throw 'Custom QEMU arguments found. They will not be overwritten.' }
-    $mounts = @('./.clipboard/ui.js:/usr/share/novnc/app/ui.js:ro', './.clipboard/vnc.html:/usr/share/novnc/vnc.html:ro')
+    $mounts = @('./.clipboard/ui.js:/usr/share/novnc/app/ui.js:ro')
+    # Accept and remove the add-on 1.0.0 HTML mount when migrating. Even a
+    # writable single-file bind cannot support sed's atomic rename over it.
+    $legacyMount = './.clipboard/vnc.html:/usr/share/novnc/vnc.html:ro'
     $base = @('./storage:/storage', './shared:/shared')
     foreach ($volume in @($machine.volumes)) {
-        if ($volume -notin ($base + $mounts)) { throw 'Custom mounts found. Review them before enabling clipboard.' }
+        if ($volume -notin ($base + $mounts + @($legacyMount))) { throw 'Custom mounts found. Review them before enabling clipboard.' }
     }
     foreach ($volume in $base) {
         if ($volume -notin @($machine.volumes)) { throw 'Expected persistent storage/shared mounts are missing.' }
@@ -115,22 +120,17 @@ try {
     $assets = Join-Path $root '.clipboard'
     New-Item -ItemType Directory -Path $assets -Force | Out-Null
     $ui = Join-Path $assets 'ui.js'
-    $html = Join-Path $assets 'vnc.html'
-    foreach ($path in @($ui, $html)) { Assert-LocalPath $path }
+    Assert-LocalPath $ui
     # docker cp works on stopped containers; retain upstream license headers.
     $token = [Guid]::NewGuid().ToString('N')
     $rawUi = Join-Path $assets ("ui-$token.tmp")
-    $rawHtml = Join-Path $assets ("vnc-$token.tmp")
     try {
         Invoke-ClipboardDocker -Arguments @('cp',"${id}:/usr/share/novnc/app/ui.js",$rawUi) | Out-Null
-        Invoke-ClipboardDocker -Arguments @('cp',"${id}:/usr/share/novnc/vnc.html",$rawHtml) | Out-Null
         $patchedUi = ConvertTo-ClipboardUi ([IO.File]::ReadAllText($rawUi))
-        $patchedHtml = ConvertTo-ClipboardHtml ([IO.File]::ReadAllText($rawHtml))
         $utf8 = New-Object Text.UTF8Encoding($false)
         [IO.File]::WriteAllText($ui, $patchedUi, $utf8)
-        [IO.File]::WriteAllText($html, $patchedHtml, $utf8)
     } finally {
-        foreach ($path in @($rawUi, $rawHtml)) { if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Force } }
+        foreach ($path in @($rawUi)) { if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Force } }
     }
     $pending = Join-Path $assets ("compose-$token.json")
     [IO.File]::WriteAllText($pending, ($compose | ConvertTo-Json -Depth 30), (New-Object Text.UTF8Encoding($false)))
@@ -141,7 +141,7 @@ try {
     # No --force, --volumes, down, prune, or disk operations. A running container refuses rm.
     Invoke-ClipboardDocker -Arguments @('rm',$id) | Out-Host
     [IO.File]::WriteAllBytes($composePath, [IO.File]::ReadAllBytes($pending))
-    Write-Host 'SUCCESS: Clipboard channel and read-only noVNC overlays configured. VM has NOT been started.'
+    Write-Host 'SUCCESS: Clipboard channel configured; only ui.js is overlaid. HTML remains writable inside the container. VM has NOT been started.'
     Write-Host "Original Compose saved at: $backup"
     Write-Host 'Start normally using the same project folder. Then hard-refresh the browser and use Clipboard -> Send.'
 } catch {

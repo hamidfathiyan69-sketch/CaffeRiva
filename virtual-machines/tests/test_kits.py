@@ -113,6 +113,15 @@ class KitTests(unittest.TestCase):
         self.assertIn('compose.before-clipboard-', source)
         self.assertIn(':/usr/share/novnc/app/ui.js:ro', source)
 
+    def test_clipboard_does_not_mount_runtime_mutated_html(self):
+        source = (ROOT / 'linux' / 'Enable-Clipboard.ps1').read_text()
+        self.assertIn("$mounts = @('./.clipboard/ui.js:/usr/share/novnc/app/ui.js:ro')", source)
+        self.assertIn("$legacyMount = './.clipboard/vnc.html:/usr/share/novnc/vnc.html:ro'", source)
+        self.assertIn('$machine.volumes = $base + $mounts', source)
+        self.assertNotIn('ConvertTo-ClipboardHtml', source)
+        self.assertNotIn('[IO.File]::WriteAllText($html', source)
+        self.assertIn('document.querySelector', source)
+
     def test_all_launchers_reference_included_script_and_action(self):
         for kind in ("linux", "windows"):
             files = builder.payload(kind)
