@@ -24,7 +24,7 @@ jobs:
       - name: Parse with Windows PowerShell 5.1 (does not boot a VM)
         shell: powershell
         run: |
-          $paths = @('virtual-machines/shared/Manage-VM.ps1', 'virtual-machines/shared/Run.ps1', 'virtual-machines/linux/Run.ps1', 'virtual-machines/windows/Run.ps1')
+          $paths = @('virtual-machines/shared/Manage-VM.ps1', 'virtual-machines/shared/Run.ps1', 'virtual-machines/linux/Run.ps1', 'virtual-machines/windows/Run.ps1', 'virtual-machines/linux/Enable-Clipboard.ps1')
           foreach ($path in $paths) {
             $tokens = $null
             $parseErrors = $null
@@ -35,6 +35,12 @@ jobs:
       - name: Mocked location guard regression (no VM)
         shell: powershell
         run: ./virtual-machines/tests/test_manager.ps1
+      - name: Clipboard transforms and stopped-owner guards (no VM)
+        shell: powershell
+        run: ./virtual-machines/tests/test_clipboard.ps1
+      - name: Clipboard regression on PowerShell 7
+        shell: pwsh
+        run: ./virtual-machines/tests/test_clipboard.ps1
       - name: Disk-budget regression (no VM or image allocation)
         shell: powershell
         run: ./virtual-machines/tests/test_disk_budget.ps1

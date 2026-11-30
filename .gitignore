@@ -27,6 +27,8 @@ virtual-machines/**/secrets/
 virtual-machines/**/backups/
 virtual-machines/**/.vm-operation.lock
 virtual-machines/**/.restore-in-progress
+virtual-machines/**/.clipboard/
+virtual-machines/**/compose.before-clipboard-*.json
 virtual-machines/**/*.partial/
 __pycache__/
 *.py[cod]

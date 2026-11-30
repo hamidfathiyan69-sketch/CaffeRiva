@@ -95,6 +95,24 @@ class KitTests(unittest.TestCase):
         self.assertIn("if ($script:config.kind -eq 'linux')", manager)
         self.assertIn('if ($drive.AvailableFreeSpace -lt $required)', manager)
 
+    def test_clipboard_is_opt_in_and_only_linux_packages_helper(self):
+        linux = builder.payload('linux')
+        self.assertIn('Enable-Clipboard.ps1', linux)
+        self.assertNotIn('Enable-Clipboard.ps1', builder.payload('windows'))
+        compose = json.loads((ROOT / 'linux' / 'compose.yaml').read_text())
+        self.assertNotIn('ARGUMENTS', compose['services']['machine']['environment'])
+        self.assertEqual(len(compose['services']['machine']['volumes']), 2)
+        self.assertIn('.clipboard/', linux['.gitignore'].decode())
+
+    def test_clipboard_helper_preserves_vm_and_rejects_unknown_ui(self):
+        source = (ROOT / 'linux' / 'Enable-Clipboard.ps1').read_text()
+        for guard in ('Get-OwnedStoppedContainer', 'FileShare]::None', 'Unsupported noVNC', 'Custom QEMU arguments', 'Custom mounts', 'qemu-vdagent', 'clipboard=on,mouse=off', 'com.redhat.spice.0', 'UI.rfb.clipboardPasteFrom(text);', "@('rm',$id)", "'--pull','never'", "'--network','none'"):
+            self.assertIn(guard, source)
+        for unsafe in ("@('rm','--force'", "'down'", 'system prune', 'Set-ExecutionPolicy', 'Invoke-Expression'):
+            self.assertNotIn(unsafe, source)
+        self.assertIn('compose.before-clipboard-', source)
+        self.assertIn(':/usr/share/novnc/app/ui.js:ro', source)
+
     def test_all_launchers_reference_included_script_and_action(self):
         for kind in ("linux", "windows"):
             files = builder.payload(kind)

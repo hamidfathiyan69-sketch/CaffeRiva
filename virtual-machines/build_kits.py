@@ -9,7 +9,7 @@ from pathlib import Path
 import zipfile
 
 ROOT = Path(__file__).resolve().parent
-VERSION = "1.0.4"
+VERSION = "1.0.5"
 ACTIONS = ("START", "STOP", "CHECK", "STATUS", "LOGS", "OPEN", "BACKUP", "RESTORE", "DETACH")
 
 
@@ -25,14 +25,14 @@ def payload(kind: str) -> dict[str, bytes]:
     local_names = ["project.json", "compose.yaml", ".env.example", "README-FA.md", "Run.ps1"]
     local_names += [name + ".cmd" for name in ACTIONS]
     if kind == "linux":
-        local_names.append("FINISH-INSTALL.cmd")
+        local_names += ["FINISH-INSTALL.cmd", "Enable-Clipboard.ps1"]
     files = {name: read_source(folder / name) for name in local_names}
     files["Manage-VM.ps1"] = read_source(ROOT / "shared" / "Manage-VM.ps1")
     files["README.md"] = read_source(ROOT / "README.md")
     files["LICENSE.txt"] = read_source(ROOT / "shared" / "LICENSE.txt")
     files[".gitignore"] = (
         ".env\nstorage/\nshared/\nsecrets/\nbackups/\n.vm-operation.lock\n"
-        ".restore-in-progress\n*.partial/\n"
+        ".restore-in-progress\n*.partial/\n.clipboard/\ncompose.before-clipboard-*.json\n"
     ).encode("utf-8")
     inventory = {
         "kitVersion": VERSION,
