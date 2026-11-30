@@ -34,9 +34,20 @@ jobs:
           }
       - name: Windows PowerShell 5.1 function and mocked ownership tests (no VM)
         shell: powershell
-        run: ./virtual-machines/native-linux/tests/Test-Native.ps1
+        run: |
+          try { & ./virtual-machines/native-linux/tests/Test-Native.ps1 } catch {
+            $detail = ($_.Exception.ToString() + " at " + $_.ScriptStackTrace).Replace('%','%25').Replace("`r",'%0D').Replace("`n",'%0A')
+            Write-Output "::error::$detail"
+            exit 1
+          }
       - name: PowerShell 7 function and mocked ownership tests (no VM)
+        if: always()
         shell: pwsh
-        run: ./virtual-machines/native-linux/tests/Test-Native.ps1
+        run: |
+          try { & ./virtual-machines/native-linux/tests/Test-Native.ps1 } catch {
+            $detail = ($_.Exception.ToString() + " at " + $_.ScriptStackTrace).Replace('%','%25').Replace("`r",'%0D').Replace("`n",'%0A')
+            Write-Output "::error::$detail"
+            exit 1
+          }
       - name: Reproducible helper archive
         run: python virtual-machines/build_native.py --check
