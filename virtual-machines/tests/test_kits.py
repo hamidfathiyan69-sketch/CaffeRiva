@@ -81,8 +81,12 @@ class KitTests(unittest.TestCase):
         self.assertNotIn('= Get-Acl', manager)
         self.assertNotIn('.SetOwner(', manager)
         self.assertNotIn('.SetAuditRule(', manager)
-        self.assertIn('-AclObject (New-PrivateAccessControl -Directory)', manager)
-        self.assertIn('-AclObject (New-PrivateAccessControl)', manager)
+        self.assertNotIn('Set-Acl -', manager)
+        self.assertIn('[IO.Directory]::SetAccessControl($Path, $acl)', manager)
+        self.assertIn('[IO.File]::SetAccessControl($Path, $acl)', manager)
+        self.assertIn('[IO.FileSystemAclExtensions]::SetAccessControl($item, $acl)', manager)
+        self.assertIn('Set-PrivateAccessControl -Path $Path -Directory', manager)
+        self.assertIn('Set-PrivateAccessControl -Path $privateEnv', manager)
 
     def test_all_launchers_reference_included_script_and_action(self):
         for kind in ("linux", "windows"):

@@ -1,4 +1,4 @@
-# Manager 1.0.2 - Windows PowerShell 5.1 / PowerShell 7.
+# Manager 1.0.3 - Windows PowerShell 5.1 / PowerShell 7.
 # No host installation or elevation is performed.
 [CmdletBinding()]
 param(
@@ -65,12 +65,25 @@ function New-PrivateAccessControl {
     $acl.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($system,'FullControl',$inherit,$propagation,'Allow')))
     return $acl
 }
+function Set-PrivateAccessControl {
+    param([string]$Path, [switch]$Directory)
+    Assert-NotReparsePoint $Path
+    $acl = New-PrivateAccessControl -Directory:$Directory
+    # Bypass the Set-Acl provider: it can persist all descriptor sections even
+    # with a fresh DACL. Direct .NET persistence writes only modified sections.
+    if ($PSVersionTable.PSVersion.Major -le 5) {
+        if ($Directory) { [IO.Directory]::SetAccessControl($Path, $acl) }
+        else { [IO.File]::SetAccessControl($Path, $acl) }
+    } else {
+        $item = Get-Item -LiteralPath $Path -Force
+        [IO.FileSystemAclExtensions]::SetAccessControl($item, $acl)
+    }
+}
 function Set-PrivateDirectory {
     param([string]$Path)
     Assert-NotReparsePoint $Path
     New-Item -ItemType Directory -Path $Path -Force | Out-Null
-    Assert-NotReparsePoint $Path
-    Set-Acl -LiteralPath $Path -AclObject (New-PrivateAccessControl -Directory)
+    Set-PrivateAccessControl -Path $Path -Directory
 }
 function Read-Settings {
     $envPath = Join-Path $script:root '.env'
@@ -109,8 +122,7 @@ function Initialize-Settings {
         # Store privately first, then copy with a protected ACL before revealing any credential.
         $privateEnv = Join-Path $script:root 'secrets\settings.tmp'
         [IO.File]::WriteAllLines($privateEnv, $lines, (New-Object Text.UTF8Encoding($false)))
-        Assert-NotReparsePoint $privateEnv
-        Set-Acl -LiteralPath $privateEnv -AclObject (New-PrivateAccessControl)
+        Set-PrivateAccessControl -Path $privateEnv
         Move-Item -LiteralPath $privateEnv -Destination $envPath
     }
     Read-Settings

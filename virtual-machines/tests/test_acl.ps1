@@ -6,7 +6,7 @@ $tokens = $null
 $parseErrors = $null
 $ast = [Management.Automation.Language.Parser]::ParseFile($manager, [ref]$tokens, [ref]$parseErrors)
 if ($parseErrors.Count -gt 0) { throw 'Manager parse failed.' }
-foreach ($name in @('Assert-NotReparsePoint', 'New-PrivateAccessControl', 'Set-PrivateDirectory')) {
+foreach ($name in @('Assert-NotReparsePoint', 'New-PrivateAccessControl', 'Set-PrivateAccessControl', 'Set-PrivateDirectory')) {
     $definitions = @($ast.FindAll({ param($node)
         $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name
     }, $true))
@@ -47,7 +47,7 @@ try {
     $file = Join-Path $testRoot 'settings.tmp'
     [IO.File]::WriteAllText($file, 'non-secret test fixture')
     $fileOwner = (Get-Acl -LiteralPath $file).Owner
-    Set-Acl -LiteralPath $file -AclObject (New-PrivateAccessControl)
+    Set-PrivateAccessControl -Path $file
     $fileResult = Get-Acl -LiteralPath $file
     Assert-PrivateAcl -Acl $fileResult
     if ($fileResult.Owner -ne $fileOwner) { throw 'File owner was changed.' }
