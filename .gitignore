@@ -32,3 +32,6 @@ virtual-machines/**/compose.before-clipboard-*.json
 virtual-machines/**/*.partial/
 __pycache__/
 *.py[cod]
+
+# Native-QEMU migration records and private host diagnostics.
+virtual-machines/**/.native/

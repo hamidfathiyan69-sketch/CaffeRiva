@@ -17,6 +17,7 @@ def errors(node):
 
 
 paths = [root / "shared" / "Manage-VM.ps1", root / "shared" / "Run.ps1", root / "linux" / "Run.ps1", root / "windows" / "Run.ps1", root / "linux" / "Enable-Clipboard.ps1"]
+paths += [root / 'native-linux' / 'Native.Common.ps1', root / 'native-linux' / 'Native-Mint.ps1', root / 'native-linux' / 'tests' / 'Test-Native.ps1']
 for path in paths:
     data = path.read_bytes()
     found = list(errors(parser.parse(data).root_node))

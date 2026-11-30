@@ -1,0 +1,42 @@
+name: Native Mint helper
+on:
+  push:
+    paths:
+      - 'virtual-machines/native-linux/**'
+      - 'virtual-machines/build_native.py'
+      - 'virtual-machines/packages/Arena-Mint-Native*'
+      - 'virtual-machines/shared/Manage-VM.ps1'
+      - '.github/workflows/native-mint.yml'
+  pull_request:
+    paths:
+      - 'virtual-machines/native-linux/**'
+      - 'virtual-machines/build_native.py'
+      - 'virtual-machines/packages/Arena-Mint-Native*'
+      - 'virtual-machines/shared/Manage-VM.ps1'
+      - '.github/workflows/native-mint.yml'
+permissions:
+  contents: read
+jobs:
+  windows-functions:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Parse native scripts with Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          foreach ($file in Get-ChildItem virtual-machines/native-linux -Filter '*.ps1' -Recurse) {
+            $tokens = $null; $errors = $null
+            [void][Management.Automation.Language.Parser]::ParseFile($file.FullName,[ref]$tokens,[ref]$errors)
+            if ($errors.Count) { $errors | Out-String | Write-Host; throw "Parse failed: $file" }
+          }
+      - name: Windows PowerShell 5.1 function and mocked ownership tests (no VM)
+        shell: powershell
+        run: ./virtual-machines/native-linux/tests/Test-Native.ps1
+      - name: PowerShell 7 function and mocked ownership tests (no VM)
+        shell: pwsh
+        run: ./virtual-machines/native-linux/tests/Test-Native.ps1
+      - name: Reproducible helper archive
+        run: python virtual-machines/build_native.py --check
