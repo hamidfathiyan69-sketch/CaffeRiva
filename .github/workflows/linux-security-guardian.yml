@@ -1,0 +1,50 @@
+name: Linux security guardian
+on:
+  push:
+    paths:
+      - 'scripts/linux-security-guardian/**'
+      - 'scripts/mint-control-center/rtl.py'
+      - 'scripts/mint-control-center/vendor/**'
+      - 'scripts/package_linux_security_guardian.py'
+      - 'virtual-machines/packages/Linux-Security-Guardian*'
+      - '.github/workflows/linux-security-guardian.yml'
+  pull_request:
+    paths:
+      - 'scripts/linux-security-guardian/**'
+      - 'scripts/mint-control-center/rtl.py'
+      - 'scripts/mint-control-center/vendor/**'
+      - 'scripts/package_linux_security_guardian.py'
+      - 'virtual-machines/packages/Linux-Security-Guardian*'
+      - '.github/workflows/linux-security-guardian.yml'
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python3 -m unittest discover -s scripts/linux-security-guardian/tests -v
+      - run: bash -n scripts/linux-security-guardian/install.sh
+      - run: python3 -m py_compile scripts/linux-security-guardian/app.py scripts/linux-security-guardian/guardian.py
+      - run: python3 scripts/package_linux_security_guardian.py --check
+      - name: Install desktop test prerequisites
+        run: sudo apt-get update && sudo apt-get install -y python3-tk xvfb
+      - name: Run all tests including real Tk widgets
+        run: xvfb-run -a /usr/bin/python3 -m unittest discover -s scripts/linux-security-guardian/tests -v
+        env:
+          REQUIRE_TK_TESTS: '1'
+      - name: Verify standalone extracted package imports
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import subprocess, sys, tempfile, zipfile
+          with tempfile.TemporaryDirectory() as tmp:
+              with zipfile.ZipFile('virtual-machines/packages/Linux-Security-Guardian.zip') as archive:
+                  assert not any('__pycache__' in name or name.endswith('.pyc') for name in archive.namelist())
+                  archive.extractall(tmp)
+              panel = Path(tmp) / 'Linux-Security-Guardian'
+              subprocess.run([sys.executable, '-I', '-c', 'import sys; sys.path.insert(0, sys.argv[1]); from guardian import VERSION; from rtl import visual; assert visual("سلام") == "\ufee1\ufefc\ufeb3"; print(VERSION)', str(panel)], check=True)
+          PY
