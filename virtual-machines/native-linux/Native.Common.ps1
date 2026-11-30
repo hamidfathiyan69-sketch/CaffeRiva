@@ -146,7 +146,7 @@ function Get-OwnedContainer {
     $owner = $labels.PSObject.Properties['com.docker.compose.project.working_dir']
     if (-not $owner -or (Convert-DockerHostPath $owner.Value) -ne (Convert-DockerHostPath $Root)) { throw 'Compose working directory differs from this VM folder.' }
     $mount = @($data.Mounts | Where-Object { $_.Destination -eq '/storage' -and $_.Type -eq 'bind' })
-    if ($mount.Count -ne 1 -or (Convert-DockerHostPath $mount[0].Source) -ne (Convert-DockerHostPath (Join-Path $Root 'storage'))) { throw 'Container /storage is not bound to THIS folder.' }
+    if ($mount.Count -ne 1 -or (Convert-DockerHostPath $mount[0].Source) -ne (Convert-DockerHostPath ([IO.Path]::Combine($Root, 'storage')))) { throw 'Container /storage is not bound to THIS folder.' }
     if ($data.Config.Image -ne 'qemux/qemu:7.50') { throw 'Only the reviewed qemux/qemu:7.50 profile is supported.' }
     return $data
 }
@@ -163,7 +163,7 @@ function Assert-NoStorageContainer {
         if ($AllowedStoppedId -and $container.Id -eq $AllowedStoppedId -and $container.State.Status -eq 'exited' -and [int]$container.State.ExitCode -eq 0) { continue }
         foreach ($mount in @($container.Mounts | Where-Object { $_.Type -eq 'bind' })) {
             $source = Convert-DockerHostPath $mount.Source
-            $storage = Convert-DockerHostPath (Join-Path $Root 'storage')
+            $storage = Convert-DockerHostPath ([IO.Path]::Combine($Root, 'storage'))
             # Include parent and nested binds, not just one exact container name.
             if ($source -eq $storage -or $source.StartsWith($storage + '/') -or $storage.StartsWith($source + '/')) { throw 'A Docker container still references this storage. Native boot refused, even if that container is stopped.' }
         }
@@ -256,7 +256,7 @@ function Get-NativeBootArguments {
         '-smp',("$($Settings.Cpus),sockets=1,cores=$($Settings.Cpus),threads=1"),
         '-drive',("file=$($Layout.Rom),if=pflash,unit=0,format=raw,readonly=on"),
         '-drive',("file=$($Layout.Vars),if=pflash,unit=1,format=raw"),
-        '-blockdev',$block,'-device','virtio-scsi-pci,id=scsi0','-device','scsi-hd,drive=osdisk,bus=scsi0.0,bootindex=1',
+        '-blockdev',$block,'-device','virtio-scsi-pci,id=scsi0,bus=pcie.0,addr=0xa,hotplug=off','-device','scsi-hd,drive=osdisk,bus=scsi0.0,channel=0,scsi-id=0,lun=0,bootindex=1',
         '-device','virtio-vga','-device','qemu-xhci,id=xhci','-device','usb-tablet,bus=xhci.0',
         '-device','usb-kbd,bus=xhci.0','-netdev','user,id=net0','-device',("virtio-net-pci,netdev=net0,mac=$Mac"),
         '-display','gtk,gl=off','-rtc','base=utc','-boot','order=c,menu=on','-serial','none','-monitor','none')
