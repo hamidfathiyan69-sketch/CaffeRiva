@@ -58,6 +58,21 @@ class KitTests(unittest.TestCase):
         self.assertNotIn("Invoke-Expression", manager)
         self.assertNotIn("Set-ExecutionPolicy", manager)
 
+    def test_windows_native_inspection_avoids_embedded_quotes(self):
+        manager = (ROOT / "shared" / "Manage-VM.ps1").read_text()
+        self.assertIn("'{{json .Config.Labels}}'", manager)
+        self.assertIn("$labels.PSObject.Properties['com.docker.compose.project.working_dir']", manager)
+        self.assertNotIn('{{index .Config.Labels "', manager)
+
+    def test_logs_need_no_credentials_and_include_stderr(self):
+        manager = (ROOT / "shared" / "Manage-VM.ps1").read_text()
+        logs = manager.index("if ($Action -eq 'Logs')")
+        settings = manager.index("if ($Action -eq 'Start') { Initialize-Settings }")
+        self.assertLess(logs, settings)
+        self.assertIn("'{{json .State}}'", manager[logs:settings])
+        self.assertIn("-IncludeStandardError", manager[logs:settings])
+        self.assertIn("$output += @('--- captured stderr", manager)
+
     def test_all_launchers_reference_included_script_and_action(self):
         for kind in ("linux", "windows"):
             files = builder.payload(kind)

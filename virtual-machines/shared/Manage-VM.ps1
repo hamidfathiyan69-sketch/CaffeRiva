@@ -1,4 +1,5 @@
-# Windows PowerShell 5.1 / PowerShell 7. No host installation or elevation is performed.
+# Manager 1.0.1 - Windows PowerShell 5.1 / PowerShell 7.
+# No host installation or elevation is performed.
 [CmdletBinding()]
 param(
     [ValidateSet('Start','Stop','Check','Status','Logs','Open','Backup','Restore','FinishInstall','Detach')]
@@ -11,7 +12,10 @@ $ProgressPreference = 'SilentlyContinue'
 $lock = $null
 
 function Invoke-Docker {
-    param([Parameter(Mandatory=$true)][string[]]$Arguments)
+    param(
+        [Parameter(Mandatory=$true)][string[]]$Arguments,
+        [switch]$IncludeStandardError
+    )
     # A file avoids PowerShell 5 treating native stderr progress as a terminating error.
     $errorFile = [IO.Path]::GetTempFileName()
     try {
@@ -25,6 +29,11 @@ function Invoke-Docker {
             $detail = [IO.File]::ReadAllText($errorFile)
             # Do not echo command arguments: they may eventually contain sensitive data.
             throw "Docker command failed (exit $code). $detail"
+        }
+        # Docker logs can place guest failures on stderr even when the CLI exits 0.
+        if ($IncludeStandardError) {
+            $detail = [IO.File]::ReadAllText($errorFile)
+            if ($detail) { $output += @('--- captured stderr (use timestamps for ordering) ---', $detail) }
         }
         return $output
     } finally { Remove-Item -LiteralPath $errorFile -Force -ErrorAction SilentlyContinue }
@@ -138,7 +147,13 @@ function Get-MachineState {
 function Assert-ProjectLocation {
     $id = Get-MachineId
     if (-not $id) { return }
-    $workingDir = ((Invoke-Docker -Arguments @('inspect','--format','{{index .Config.Labels "com.docker.compose.project.working_dir"}}',$id)) -join '').Trim()
+    # Embedded quotes in a Go template are stripped by Windows PowerShell 5.1
+    # native argument marshalling. Fetch label JSON without embedded quotes,
+    # then look up the dotted label name inside PowerShell instead.
+    $labelJson = (Invoke-Docker -Arguments @('inspect','--format','{{json .Config.Labels}}',$id)) -join "`n"
+    $labels = $labelJson | ConvertFrom-Json
+    $property = if ($null -ne $labels) { $labels.PSObject.Properties['com.docker.compose.project.working_dir'] } else { $null }
+    $workingDir = if ($null -ne $property) { [string]$property.Value } else { '' }
     if (-not $workingDir -or [IO.Path]::GetFullPath($workingDir).TrimEnd('\') -ine $script:root) {
         throw "Another copy of this VM project already owns the container (directory: $workingDir). Shut down the guest, then run STOP.cmd and DETACH.cmd from THAT original directory before starting/moving/restoring this copy. No disk was changed."
     }
@@ -273,6 +288,14 @@ try {
         Restore-Machine
         exit 0
     }
+    if ($Action -eq 'Logs') {
+        $id = Get-MachineId
+        if (-not $id) { throw 'No container exists for this project. No VM was started or changed.' }
+        Write-Host 'Read-only diagnostics. Review private data before sharing. Container timestamps preserve ordering between streams.'
+        Invoke-Docker -Arguments @('inspect','--format','{{json .State}}',$id) | Out-Host
+        Invoke-Docker -Arguments @('logs','--tail','100','--timestamps',$id) -IncludeStandardError | Out-Host
+        exit 0
+    }
     if (Test-Path -LiteralPath (Join-Path $script:root '.restore-in-progress')) { throw 'An interrupted restore exists. Do not boot a partially restored disk. Extract a fresh kit and restore your verified backup there.' }
     if ($Action -eq 'Start') { Initialize-Settings } else { Read-Settings }
     Invoke-Compose -Arguments @('config','--quiet') | Out-Host
@@ -292,8 +315,6 @@ try {
             Start-Process "http://127.0.0.1:$($script:config.port)/"
         }
         'Stop' { Invoke-Compose -Arguments @('stop','--timeout','120') | Out-Host; Assert-Stopped; Write-Host 'Container stopped. Disk files have NOT been deleted. Always shut down from inside the guest first to minimize corruption risk.' }
-        'Logs' { Write-Host 'Do not share full logs publicly without checking for private data.'; Invoke-Compose -Arguments @('logs','--tail','100','machine') | Out-Host }
-        'Status' { Invoke-Compose -Arguments @('ps','--all') | Out-Host; Write-Host 'Container state is not the same as guest desktop readiness.' }
         'Backup' { Backup-Machine }
         'FinishInstall' {
             if ($script:config.kind -ne 'linux') { throw 'This command is for the Linux installer only.' }

@@ -32,3 +32,6 @@ jobs:
             if ($parseErrors.Count -gt 0) { $parseErrors | Out-String | Write-Host; throw "Parse failed: $path" }
             Write-Host "Parsed: $path"
           }
+      - name: Mocked location guard regression (no VM)
+        shell: powershell
+        run: ./virtual-machines/tests/test_manager.ps1
