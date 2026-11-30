@@ -1,0 +1,28 @@
+name: Mint control center
+on:
+  push:
+    paths:
+      - 'scripts/mint-control-center/**'
+      - 'scripts/package_mint_control_center.py'
+      - 'virtual-machines/packages/CaffeRiva-Mint-Control-Center*'
+      - '.github/workflows/mint-control-center.yml'
+  pull_request:
+    paths:
+      - 'scripts/mint-control-center/**'
+      - 'scripts/package_mint_control_center.py'
+      - 'virtual-machines/packages/CaffeRiva-Mint-Control-Center*'
+      - '.github/workflows/mint-control-center.yml'
+permissions:
+  contents: read
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python3 -m unittest discover -s scripts/mint-control-center/tests -v
+      - run: bash -n scripts/mint-control-center/install.sh scripts/mint-control-center/node-toolchain.sh
+      - run: python3 -m py_compile scripts/mint-control-center/core.py scripts/mint-control-center/app.py
+      - run: python3 scripts/package_mint_control_center.py --check
