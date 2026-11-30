@@ -88,6 +88,13 @@ class KitTests(unittest.TestCase):
         self.assertIn('Set-PrivateAccessControl -Path $Path -Directory', manager)
         self.assertIn('Set-PrivateAccessControl -Path $privateEnv', manager)
 
+    def test_linux_space_guard_accounts_for_existing_allocation(self):
+        manager = (ROOT / 'shared' / 'Manage-VM.ps1').read_text()
+        for text in ('function Get-DiskSpacePlan', 'SparseFile, Compressed', "$drive.DriveFormat -eq 'NTFS'", '$growth + $reserve', '$RequestedBytes + [Math]::Max', 'Shrinking is not supported', 'Installer was disabled but data.img is missing'):
+            self.assertIn(text, manager)
+        self.assertIn("if ($script:config.kind -eq 'linux')", manager)
+        self.assertIn('if ($drive.AvailableFreeSpace -lt $required)', manager)
+
     def test_all_launchers_reference_included_script_and_action(self):
         for kind in ("linux", "windows"):
             files = builder.payload(kind)

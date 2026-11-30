@@ -35,6 +35,12 @@ jobs:
       - name: Mocked location guard regression (no VM)
         shell: powershell
         run: ./virtual-machines/tests/test_manager.ps1
+      - name: Disk-budget regression (no VM or image allocation)
+        shell: powershell
+        run: ./virtual-machines/tests/test_disk_budget.ps1
+      - name: Disk-budget regression on PowerShell 7
+        shell: pwsh
+        run: ./virtual-machines/tests/test_disk_budget.ps1
       - name: DACL regression without security/restore privileges (Windows PowerShell 5.1)
         shell: powershell
         run: ./virtual-machines/tests/test_acl_restricted.ps1

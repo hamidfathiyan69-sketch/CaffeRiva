@@ -1,4 +1,4 @@
-# Manager 1.0.3 - Windows PowerShell 5.1 / PowerShell 7.
+# Manager 1.0.4 - Windows PowerShell 5.1 / PowerShell 7.
 # No host installation or elevation is performed.
 [CmdletBinding()]
 param(
@@ -137,10 +137,68 @@ function Assert-DockerHost {
     $ram = (Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1073741824
     if ($ram -lt 12) { Write-Warning 'Less than 12 GB host RAM detected. A 4 GB guest may leave too little memory for Windows and Docker. 16 GB host RAM is recommended; do not run both VMs together on a low-memory laptop.' }
 }
+function Get-DiskSpacePlan {
+    param(
+        [long]$RequestedBytes,
+        [long]$InitialReserveBytes,
+        [switch]$HasExistingDisk,
+        [long]$ExistingBytes = 0,
+        [switch]$CreditExistingAllocation
+    )
+    if ($RequestedBytes -le 0 -or $InitialReserveBytes -lt 0) { throw 'Invalid disk-space budget.' }
+    $reserve = [long]4294967296 # 4 GiB operational floor, not a capacity guarantee.
+    if (-not $HasExistingDisk) {
+        return [pscustomobject]@{ RequiredBytes = $RequestedBytes + [Math]::Max($reserve, $InitialReserveBytes); Phase = 'create' }
+    }
+    if ($ExistingBytes -le 0) { throw 'Existing disk is empty. Do not recreate or delete it automatically.' }
+    if ($ExistingBytes -gt $RequestedBytes) { throw 'VM_DISK is smaller than the existing raw disk. Shrinking is not supported; restore the original setting.' }
+    if (-not $CreditExistingAllocation) {
+        # Logical length is NOT physical allocation for sparse/compressed images.
+        return [pscustomobject]@{ RequiredBytes = $RequestedBytes + $reserve; Phase = 'unverified allocation' }
+    }
+    $growth = $RequestedBytes - $ExistingBytes
+    $phase = if ($growth -gt 0) { 'grow existing raw disk' } else { 'resume existing raw disk' }
+    return [pscustomobject]@{ RequiredBytes = $growth + $reserve; Phase = $phase }
+}
 function Assert-Resources {
     $driveRoot = [IO.Path]::GetPathRoot($script:root)
     $drive = New-Object IO.DriveInfo($driveRoot)
-    if ($drive.AvailableFreeSpace -lt ($script:config.minimumFreeGB * 1073741824)) { throw "Not enough free disk space. At least $($script:config.minimumFreeGB) GB is needed to begin; 80 GB free per VM is recommended." }
+    $required = [long]$script:config.minimumFreeGB * 1073741824
+    $phase = 'configured startup minimum'
+    # This layout is specific to the shipped BOOT=mint/raw Linux kit. Keep the
+    # Windows policy unchanged; do not guess at custom or qcow2 disk layouts.
+    if ($script:config.kind -eq 'linux') {
+        $storage = Join-Path $script:root 'storage'
+        $mint = Join-Path $storage 'mint'
+        foreach ($path in @($storage, $mint)) { Assert-NotReparsePoint $path }
+        foreach ($name in @('data.qcow2','data.raw')) {
+            if (Test-Path -LiteralPath (Join-Path $mint $name)) { throw 'Custom disk format found. Review its allocation before starting; no disk was changed.' }
+        }
+        $diskPath = Join-Path $mint 'data.img'
+        Assert-NotReparsePoint $diskPath
+        $hasDisk = Test-Path -LiteralPath $diskPath -PathType Leaf
+        $length = [long]0
+        $credit = $false
+        if ($hasDisk) {
+            $disk = Get-Item -LiteralPath $diskPath -Force
+            $length = $disk.Length
+            $special = [IO.FileAttributes]'SparseFile, Compressed'
+            $credit = $drive.DriveFormat -eq 'NTFS' -and -not ($disk.Attributes -band $special)
+        } elseif (Test-Path -LiteralPath (Join-Path $mint 'boot.iso.disabled')) {
+            throw 'Installer was disabled but data.img is missing. Do not create a replacement disk; locate the original.'
+        }
+        $requested = [long]($env:VM_DISK.TrimEnd('G')) * 1073741824
+        $plan = Get-DiskSpacePlan -RequestedBytes $requested -InitialReserveBytes $required -HasExistingDisk:$hasDisk -ExistingBytes $length -CreditExistingAllocation:$credit
+        $required = $plan.RequiredBytes
+        $phase = $plan.Phase
+    }
+    $freeGB = [Math]::Round($drive.AvailableFreeSpace / 1073741824, 2)
+    $requiredGB = [Math]::Round($required / 1073741824, 2)
+    if ($drive.AvailableFreeSpace -lt $required) { throw "Not enough free space on $driveRoot for $phase. Need $requiredGB GiB free; have $freeGB GiB. No disk was resized or deleted. Free space or use a larger drive." }
+    if ($drive.AvailableFreeSpace -lt ([long]$script:config.minimumFreeGB * 1073741824)) {
+        Write-Warning "Only $freeGB GiB free on $driveRoot. The existing-disk reserve passed, but space is low. Avoid snapshots, backups on this drive, and large shared-folder copies; monitor host and guest free space."
+    }
+    Write-Host "Storage check: $phase; $freeGB GiB free, $requiredGB GiB required. Logical disk size alone does not prove a valid OS."
     $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, [int]$script:config.port)
     try { $listener.Start() } catch { throw "Port $($script:config.port) is already in use. Run STATUS.cmd; do not start a second copy of this project." } finally { $listener.Stop() }
 }

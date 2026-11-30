@@ -9,7 +9,7 @@ from pathlib import Path
 import zipfile
 
 ROOT = Path(__file__).resolve().parent
-VERSION = "1.0.3"
+VERSION = "1.0.4"
 ACTIONS = ("START", "STOP", "CHECK", "STATUS", "LOGS", "OPEN", "BACKUP", "RESTORE", "DETACH")
 
 
