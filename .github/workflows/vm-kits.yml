@@ -35,3 +35,6 @@ jobs:
       - name: Mocked location guard regression (no VM)
         shell: powershell
         run: ./virtual-machines/tests/test_manager.ps1
+      - name: DACL-only regression in a temporary folder (no VM)
+        shell: powershell
+        run: ./virtual-machines/tests/test_acl.ps1

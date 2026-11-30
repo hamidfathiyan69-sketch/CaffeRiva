@@ -1,2 +1,2 @@
-c20489a2e0105735e21f8e6b93ae0b79cbb8897569cbd3b7bf2ca1ef5a9d1119  Arena-Linux-VM.zip
-ce964d5ca77c22d05a6b15cd6abc68f0d6a52f8d4c9dbf4131cfed3603f122a4  Arena-Windows-VM.zip
+fd58021b398920bcb14e6690032ef59026b0ae5a79c7c620b3e8b3ea8be21158  Arena-Linux-VM.zip
+84daa88af5c37652e254dd2cfb9031a97ff78bd8bd0ef422a1d0103d090847a2  Arena-Windows-VM.zip

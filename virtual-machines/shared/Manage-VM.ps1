@@ -1,4 +1,4 @@
-# Manager 1.0.1 - Windows PowerShell 5.1 / PowerShell 7.
+# Manager 1.0.2 - Windows PowerShell 5.1 / PowerShell 7.
 # No host installation or elevation is performed.
 [CmdletBinding()]
 param(
@@ -50,20 +50,27 @@ function Assert-NotReparsePoint {
         if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Symlinks, junctions and cloud placeholders are not supported: $Path" }
     }
 }
-function Set-PrivateDirectory {
-    param([string]$Path)
-    New-Item -ItemType Directory -Path $Path -Force | Out-Null
-    Assert-NotReparsePoint $Path
-    $identity = [Security.Principal.WindowsIdentity]::GetCurrent().Name
-    $acl = Get-Acl -LiteralPath $Path
+function New-PrivateAccessControl {
+    param([switch]$Directory)
+    # A fresh descriptor marks ONLY the DACL for writing. Reusing Get-Acl can
+    # replay owner/group/audit sections and demand SeSecurityPrivilege on PS 5.1.
+    # Preserve the existing owner and SACL; never request elevation or take ownership.
+    $acl = if ($Directory) { New-Object Security.AccessControl.DirectorySecurity } else { New-Object Security.AccessControl.FileSecurity }
     $acl.SetAccessRuleProtection($true, $false)
-    foreach ($rule in @($acl.Access)) { [void]$acl.RemoveAccessRuleSpecific($rule) }
-    $inherit = [Security.AccessControl.InheritanceFlags]'ContainerInherit, ObjectInherit'
+    $identity = [Security.Principal.WindowsIdentity]::GetCurrent().User
+    $inherit = if ($Directory) { [Security.AccessControl.InheritanceFlags]'ContainerInherit, ObjectInherit' } else { [Security.AccessControl.InheritanceFlags]::None }
     $propagation = [Security.AccessControl.PropagationFlags]::None
     $acl.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($identity,'FullControl',$inherit,$propagation,'Allow')))
     $system = New-Object Security.Principal.SecurityIdentifier('S-1-5-18')
     $acl.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($system,'FullControl',$inherit,$propagation,'Allow')))
-    Set-Acl -LiteralPath $Path -AclObject $acl
+    return $acl
+}
+function Set-PrivateDirectory {
+    param([string]$Path)
+    Assert-NotReparsePoint $Path
+    New-Item -ItemType Directory -Path $Path -Force | Out-Null
+    Assert-NotReparsePoint $Path
+    Set-Acl -LiteralPath $Path -AclObject (New-PrivateAccessControl -Directory)
 }
 function Read-Settings {
     $envPath = Join-Path $script:root '.env'
@@ -102,9 +109,8 @@ function Initialize-Settings {
         # Store privately first, then copy with a protected ACL before revealing any credential.
         $privateEnv = Join-Path $script:root 'secrets\settings.tmp'
         [IO.File]::WriteAllLines($privateEnv, $lines, (New-Object Text.UTF8Encoding($false)))
-        $acl = Get-Acl -LiteralPath $privateEnv
-        $acl.SetAccessRuleProtection($true, $true)
-        Set-Acl -LiteralPath $privateEnv -AclObject $acl
+        Assert-NotReparsePoint $privateEnv
+        Set-Acl -LiteralPath $privateEnv -AclObject (New-PrivateAccessControl)
         Move-Item -LiteralPath $privateEnv -Destination $envPath
     }
     Read-Settings
@@ -328,6 +334,7 @@ try {
     }
 } catch {
     Write-Host "`nFAILED: $($_.Exception.Message)" -ForegroundColor Red
+    Write-Host ('Manager line: ' + $_.InvocationInfo.ScriptLineNumber)
     Write-Host 'No host OS, BIOS, WSL or firewall settings were automatically changed. Read README-FA.md.'
     exit 1
 } finally { if ($null -ne $lock) { $lock.Dispose() } }

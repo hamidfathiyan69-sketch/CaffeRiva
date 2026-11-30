@@ -73,6 +73,17 @@ class KitTests(unittest.TestCase):
         self.assertIn("-IncludeStandardError", manager[logs:settings])
         self.assertIn("$output += @('--- captured stderr", manager)
 
+    def test_private_acl_is_fresh_and_dacl_only(self):
+        manager = (ROOT / "shared" / "Manage-VM.ps1").read_text()
+        self.assertIn('New-Object Security.AccessControl.DirectorySecurity', manager)
+        self.assertIn('New-Object Security.AccessControl.FileSecurity', manager)
+        self.assertIn('WindowsIdentity]::GetCurrent().User', manager)
+        self.assertNotIn('= Get-Acl', manager)
+        self.assertNotIn('.SetOwner(', manager)
+        self.assertNotIn('.SetAuditRule(', manager)
+        self.assertIn('-AclObject (New-PrivateAccessControl -Directory)', manager)
+        self.assertIn('-AclObject (New-PrivateAccessControl)', manager)
+
     def test_all_launchers_reference_included_script_and_action(self):
         for kind in ("linux", "windows"):
             files = builder.payload(kind)
