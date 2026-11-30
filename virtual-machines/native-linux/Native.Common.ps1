@@ -53,7 +53,9 @@ function Write-ManagerAtomic {
     [IO.File]::WriteAllText($temp, $Text, (New-Object Text.UTF8Encoding($false)))
     Set-NativePrivate $temp
     # Same-volume atomic replacement; null backup name means NO backup copy.
-    [IO.File]::Replace($temp, $Path, $null)
+    # PowerShell coerces $null to an empty string for this .NET overload.
+    # NullString is required to request no backup file on BOTH PS 5.1 and 7.
+    [IO.File]::Replace($temp, $Path, [System.Management.Automation.Language.NullString]::Value)
 }
 function Quote-NativeArgument {
     param([AllowEmptyString()][string]$Value)
