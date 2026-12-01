@@ -32,12 +32,27 @@ public partial class MainWindow : Window
 
     private async Task InitWebView()
     {
-        await WebView.EnsureCoreWebView2Async();
-        WebView.CoreWebView2!.WebMessageReceived += OnWebMessage;
-        await WebView.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(
-            EnfejarCrash.App.WebViewHelpers.InjectedScript.Script);
-        WebView.CoreWebView2.Navigate(_cfg.Home);
-        Recompute();
+        try
+        {
+            await WebView.EnsureCoreWebView2Async();
+            WebView.CoreWebView2!.WebMessageReceived += OnWebMessage;
+            await WebView.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(
+                EnfejarCrash.App.WebViewHelpers.InjectedScript.Script);
+            WebView.CoreWebView2.Navigate(_cfg.Home);
+            Recompute();
+        }
+        catch (Exception ex)
+        {
+            // WebView2 runtime missing / init failure should NOT kill the monitor.
+            MessageBox.Show(
+                "WebView2 init failed: " + ex.Message +
+                "\n\nThe monitor (HUD) still works — use the Sim toggle or the Add box." +
+                "\nInstall the WebView2 Runtime if you want the in-app browser.",
+                "Enfejar Tactical",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+            Recompute();
+        }
     }
 
     private void GoBtn_Click(object sender, RoutedEventArgs e) => Navigate(UrlBox.Text);
