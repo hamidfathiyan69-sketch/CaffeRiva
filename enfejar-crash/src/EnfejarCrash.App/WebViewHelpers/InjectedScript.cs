@@ -4,18 +4,19 @@ namespace EnfejarCrash.App.WebViewHelpers;
 /// JS injected into every page the browser loads. It reads the crash game's
 /// HISTORY STRIP (the row of past multipliers at the top of the game) and posts
 /// each newly-completed round back to the engine via
-/// window.chrome.webview.postMessage. The strip is the most reliable source:
-/// it literally shows finished rounds as text.
+/// window.chrome.webview.postMessage. The strip literally shows finished rounds
+/// as text, so it is the most reliable source.
 ///
-/// Strategy:
+/// How it works:
 ///   1. Collect every leaf element whose text looks like "2.55x".
-///   2. Group them by container; the history strip is the container holding the
-///      most such values (>= 4). Its values, in display order, are the recent
-///      results (newest first on this site).
-///   3. Diff the strip against what we've already sent and post only the new
-///      rounds, oldest-to-newest, so the engine's history stays chronological.
+///   2. Tally those values per ancestor container; the history strip is the
+///      tight container holding the most such values (score = n^2 / size, so a
+///      dedicated strip beats a big page container that merely contains it).
+///   3. The strip is newest-first; reverse it to chronological order and diff it
+///      against what we've already sent (longest prefix/suffix overlap). Post
+///      only the new rounds, oldest-to-newest.
 ///
-/// If your site's markup differs, adjust the grouping / order assumptions here.
+/// If your site's markup differs, adjust the detection here.
 /// </summary>
 public static class InjectedScript
 {
@@ -30,52 +31,39 @@ public static class InjectedScript
     var m=re.exec(text||'');
     if(!m) return null;
     var v=parseFloat(m[1]);
-    return (v>=1 && v<=1000) ? v : null;
+    if(v<0 || v>1000) return null;
+    return v<1 ? 1.0 : v; // '0x' = instant crash ~1.0x
   }
 
-  // Find the history strip: the container with the most 'Nx' leaf values.
+  // Find the history strip: the tight container with the most 'Nx' values.
   function getStrip(){
+    var leaves=[];
     var els=document.querySelectorAll('body *');
-    var byParent={};
     for(var i=0;i<els.length;i++){
       var el=els[i];
       if(el.children.length!==0) continue;
       var v=valOf(el.textContent);
-      if(v==null) continue;
-      var p=el.parentElement;
-      if(!p) continue;
-      if(!byParent[p]) byParent[p]=[];
-      byParent[p].push(v);
+      if(v!=null) leaves.push({el:el, v:v});
     }
-    var best=null,bestLen=0;
-    for(var k in byParent){
-      if(byParent[k].length>bestLen){ bestLen=byParent[k].length; best=byParent[k]; }
+    if(leaves.length<4) return null;
+    // tally Nx values per ancestor (up to 5 levels), preserving document order
+    var tally={};
+    for(var li=0;li<leaves.length;li++){
+      var a=leaves[li].el.parentElement, d=0;
+      while(a && a!==document.body && d<5){
+        (tally[a]=tally[a]||[]).push(leaves[li].v);
+        a=a.parentElement; d++;
+      }
     }
-    if(best && bestLen>=4) return best;
-    // fallback: try grandparent grouping (values nested one level deeper)
-    var byGP={};
-    for(var i=0;i<els.length;i++){
-      var el=els[i];
-      if(el.children.length!==0) continue;
-      var v=valOf(el.textContent);
-      if(v==null) continue;
-      var gp=el.parentElement && el.parentElement.parentElement;
-      if(!gp) continue;
-      if(!byGP[gp]) byGP[gp]=[];
-      byGP[gp].push(v);
+    var best=null, bestScore=-1;
+    for(var a in tally){
+      var arr=tally[a];
+      if(arr.length<4) continue;
+      var size=a.querySelectorAll('*').length || 1;
+      var score=(arr.length*arr.length)/size; // dense, dedicated strip wins
+      if(score>bestScore){ bestScore=score; best=arr; }
     }
-    best=null;bestLen=0;
-    for(var k2 in byGP){
-      if(byGP[k2].length>bestLen){ bestLen=byGP[k2].length; best=byGP[k2]; }
-    }
-    return (best && bestLen>=4) ? best : null;
-  }
-
-  function isTailOf(arr, sub){
-    if(sub.length>arr.length) return false;
-    var off=arr.length-sub.length;
-    for(var i=0;i<sub.length;i++) if(arr[off+i]!==sub[i]) return false;
-    return true;
+    return best;
   }
 
   function send(v){
@@ -84,26 +72,18 @@ public static class InjectedScript
     if(sent.length>300) sent=sent.slice(-300);
   }
 
-  // Strip is newest-first (leftmost = most recent). Chronological = reversed.
-  function newRounds(T){
-    if(sent.length===0){
-      // first sighting: backfill the whole strip, oldest -> newest
-      var out=[];
-      for(var i=T.length-1;i>=0;i--) out.push(T[i]);
-      return out;
+  // Strip is newest-first; reverse to chronological, then diff vs `sent`.
+  function newRounds(Tdisp){
+    var T=Tdisp.slice().reverse(); // chronological (oldest -> newest)
+    if(sent.length===0) return T.slice(); // first sighting: backfill all
+    // new rounds are the tail of T after the overlap with sent's tail.
+    var overlap=0, maxO=Math.min(T.length, sent.length);
+    for(var len=maxO; len>0; len--){
+      var ok=true;
+      for(var i=0;i<len;i++) if(T[i]!==sent[sent.length-len+i]){ ok=false; break; }
+      if(ok){ overlap=len; break; }
     }
-    // new rounds are prepended (newest-first). Find k so T.slice(k) is the
-    // already-known tail of `sent`; T.slice(0,k) are the new rounds.
-    for(var k=0;k<=T.length;k++){
-      var rest=T.slice(k);
-      if(rest.length===0 || isTailOf(sent,rest)){
-        var nv=T.slice(0,k); // newest-first
-        var res=[];
-        for(var j=nv.length-1;j>=0;j--) res.push(nv[j]); // -> chronological
-        return res;
-      }
-    }
-    return []; // strip changed unexpectedly; skip this tick
+    return T.slice(overlap);
   }
 
   function scan(){
