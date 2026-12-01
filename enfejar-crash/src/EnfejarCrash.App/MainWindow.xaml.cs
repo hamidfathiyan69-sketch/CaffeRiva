@@ -17,6 +17,7 @@ public partial class MainWindow : Window
     private readonly HudWindow _hud = new();
     private readonly TacticalConfig _cfg;
     private Timer? _simTimer;
+    private bool _ready; // true only after the constructor finishes (ignore XAML-load events)
 
     public MainWindow()
     {
@@ -33,6 +34,7 @@ public partial class MainWindow : Window
         this.WindowState = WindowState.Normal;
         this.Activate();
         Diag.Log("MainWindow constructed; history seeded=" + _history.Count);
+        _ready = true; // from now on, control events are real user input
         Loaded += async (_, __) => await InitWebView();
     }
 
@@ -123,14 +125,19 @@ public partial class MainWindow : Window
     private void MarginSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
         // During XAML load the Slider's initial Value fires this handler before
-        // MarginLabel / StrategyCombo are created -> guard against null.
-        if (MarginLabel == null || StrategyCombo == null) return;
+        // MarginLabel / StrategyCombo / _cfg exist -> ignore until ready.
+        if (!_ready) return;
+        if (MarginLabel == null || StrategyCombo == null || _cfg == null) return;
         _cfg.Percent = MarginSlider.Value;
         MarginLabel.Content = $"{MarginSlider.Value:0}%";
         Recompute();
     }
 
-    private void StrategyCombo_SelectionChanged(object sender, SelectionChangedEventArgs e) => Recompute();
+    private void StrategyCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_ready) return; // ignore the XAML-load selection event
+        Recompute();
+    }
 
     private void AddBtn_Click(object sender, RoutedEventArgs e)
     {
