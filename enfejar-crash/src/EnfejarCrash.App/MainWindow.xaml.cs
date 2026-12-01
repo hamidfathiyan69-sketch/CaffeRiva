@@ -122,6 +122,9 @@ public partial class MainWindow : Window
 
     private void MarginSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
+        // During XAML load the Slider's initial Value fires this handler before
+        // MarginLabel / StrategyCombo are created -> guard against null.
+        if (MarginLabel == null || StrategyCombo == null) return;
         _cfg.Percent = MarginSlider.Value;
         MarginLabel.Content = $"{MarginSlider.Value:0}%";
         Recompute();
