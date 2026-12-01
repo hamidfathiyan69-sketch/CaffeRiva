@@ -1,19 +1,20 @@
 namespace EnfejarCrash.App.WebViewHelpers;
 
 /// <summary>
-/// JS injected into every page the browser loads (WebView2 runs it in all frames,
-/// including the game iframe). It reads the crash game's HISTORY STRIP (the row of
-/// past multipliers at the top of the game) and posts each newly-completed round
-/// back to the engine via window.chrome.webview.postMessage.
+/// JS injected into every page/frame the browser loads (WebView2 runs it in all
+/// frames, including the crash-game iframe). It reads finished rounds from the
+/// game and posts them to the engine via window.chrome.webview.postMessage.
 ///
-/// Robustness notes:
-///   - Values are found by walking TEXT NODES (not leaf elements), so a value is
-///     found even when it shares its element with child nodes (icons, etc.).
-///   - The strip is the tight container holding the most 'Nx' values (score =
-///     n^2 / subtree-size, so a dedicated strip beats a big page container).
-///   - The strip is newest-first; it is reversed to chronological order and
-///     diffed against what we've already sent (longest prefix/suffix overlap),
-///     posting only the new rounds, oldest-to-newest.
+/// Two strategies (history strip preferred, live multiplier as fallback):
+///   A. History strip — the row of past multipliers. Found by walking TEXT
+///      NODES and tallying 'Nx' values per ancestor container; the tight
+///      container with the most values wins. The strip is newest-first, so it
+///      is reversed to chronological order and diffed against what we've sent.
+///   B. Live multiplier — the big on-screen number (largest font 'Nx'). When
+///      it drops sharply a round has ended; its peak is posted.
+///
+/// The script only acts when it actually finds game data, so on a landing page
+/// (no game) it stays idle — it focuses on the game itself.
 /// </summary>
 public static class InjectedScript
 {
@@ -21,7 +22,8 @@ public static class InjectedScript
 (function(){
   if(location.protocol==='file:'||location.href.indexOf('about:')===0) return;
   var re=/(\d{1,3}(?:\.\d{1,2})?)\s*[x×]/g;
-  var sent=[]; // ordered values already posted (chronological)
+  var sent=[];            // ordered values already posted (chronological)
+  var lastLive=0, peak=0; // live-multiplier tracking (fallback)
 
   function valOf(text){
     re.lastIndex=0;
@@ -32,27 +34,29 @@ public static class InjectedScript
     return v<1 ? 1.0 : v; // '0x' = instant crash ~1.0x
   }
 
-  // Collect every 'Nx' value with the element that directly holds its text.
-  function collectValues(){
+  // Every 'Nx' value on the page, with the element holding its text + font size.
+  function collect(){
     var out=[];
     var walker=document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
     var node;
     while((node=walker.nextNode())){
       var v=valOf(node.textContent);
-      if(v!=null && node.parentElement) out.push({el:node.parentElement, v:v});
+      if(v!=null && node.parentElement){
+        var fs=parseFloat(getComputedStyle(node.parentElement).fontSize)||0;
+        out.push({el:node.parentElement, v:v, fs:fs});
+      }
     }
     return out;
   }
 
-  // Find the history strip: the tight container with the most 'Nx' values.
-  function getStrip(){
-    var leaves=collectValues();
-    if(leaves.length<4) return null;
+  // Strategy A: history strip = tight container with the most 'Nx' values.
+  function findStrip(vals){
+    if(vals.length<4) return null;
     var tally={};
-    for(var i=0;i<leaves.length;i++){
-      var a=leaves[i].el, d=0;
+    for(var i=0;i<vals.length;i++){
+      var a=vals[i].el, d=0;
       while(a && a!==document.body && d<6){
-        (tally[a]=tally[a]||[]).push(leaves[i].v);
+        (tally[a]=tally[a]||[]).push(vals[i].v);
         a=a.parentElement; d++;
       }
     }
@@ -67,6 +71,13 @@ public static class InjectedScript
     return best;
   }
 
+  // Strategy B: live multiplier = 'Nx' element with the largest font.
+  function findLive(vals){
+    var best=null, bestFs=0;
+    for(var i=0;i<vals.length;i++) if(vals[i].fs>bestFs){ bestFs=vals[i].fs; best=vals[i].v; }
+    return best;
+  }
+
   function send(v){
     window.chrome.webview.postMessage(JSON.stringify({type:'round', value:v}));
     sent.push(v);
@@ -74,9 +85,9 @@ public static class InjectedScript
   }
 
   // Strip is newest-first; reverse to chronological, then diff vs `sent`.
-  function newRounds(Tdisp){
-    var T=Tdisp.slice().reverse(); // chronological (oldest -> newest)
-    if(sent.length===0) return T.slice(); // first sighting: backfill all
+  function newFromStrip(Tdisp){
+    var T=Tdisp.slice().reverse();
+    if(sent.length===0) return T.slice();
     var overlap=0, maxO=Math.min(T.length, sent.length);
     for(var len=maxO; len>0; len--){
       var ok=true;
@@ -87,11 +98,21 @@ public static class InjectedScript
   }
 
   function scan(){
-    var T=getStrip();
-    if(!T) return;
-    var fresh=newRounds(T);
-    for(var i=0;i<fresh.length;i++) send(fresh[i]);
+    var vals=collect();
+    if(!vals.length) return; // not a game page -> stay idle
+    var strip=findStrip(vals);
+    if(strip){
+      var fresh=newFromStrip(strip);
+      for(var i=0;i<fresh.length;i++) send(fresh[i]);
+      return;
+    }
+    var live=findLive(vals);
+    if(live!=null){
+      if(live>peak) peak=live;
+      if(lastLive && live<lastLive*0.5 && peak>=1){ send(peak); peak=live; }
+      lastLive=live;
+    }
   }
-  setInterval(scan,800);
+  setInterval(scan,700);
 })();";
 }
