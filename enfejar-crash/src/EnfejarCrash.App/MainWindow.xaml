@@ -5,20 +5,8 @@
         Title="Enfejar Tactical" Height="720" Width="1100">
   <DockPanel>
     <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="8">
-      <TextBox x:Name="UrlBox" Width="420" Margin="0,0,6,0" Text="https://games.parsiga.co"/>
-      <Button x:Name="GoBtn" Content="Go" Width="60" Margin="0,0,6,0" Click="GoBtn_Click"/>
-      <Button x:Name="SimBtn" Content="Sim: off" Width="72" Margin="0,0,6,0" Click="SimBtn_Click"/>
-      <Label Content="Margin"/>
-      <Slider x:Name="MarginSlider" Minimum="5" Maximum="60" Value="25" Width="120"
-              ValueChanged="MarginSlider_ValueChanged"/>
-      <Label x:Name="MarginLabel" Content="25%"/>
-      <ComboBox x:Name="StrategyCombo" Width="110" SelectionChanged="StrategyCombo_SelectionChanged">
-        <ComboBoxItem>conservative</ComboBoxItem>
-        <ComboBoxItem IsSelected="True">balanced</ComboBoxItem>
-        <ComboBoxItem>aggressive</ComboBoxItem>
-      </ComboBox>
-      <Button x:Name="AddBtn" Content="Add" Width="50" Margin="6,0,0,0" Click="AddBtn_Click"/>
-      <TextBox x:Name="AddBox" Width="60" Margin="4,0,0,0" ToolTip="paste a result e.g. 2.55"/>
+      <TextBox x:Name="UrlBox" Width="560" Margin="0,0,6,0" Text="https://betlahze.com"/>
+      <Button x:Name="GoBtn" Content="Go" Width="60" Click="GoBtn_Click"/>
     </StackPanel>
     <wv2:WebView2 x:Name="WebView"/>
   </DockPanel>
