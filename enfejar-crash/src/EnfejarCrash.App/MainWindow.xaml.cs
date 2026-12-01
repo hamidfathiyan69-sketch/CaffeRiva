@@ -24,17 +24,20 @@ public partial class MainWindow : Window
         InitializeComponent();
         _cfg = ConfigLoader.Load();
         _hud.Opacity = _cfg.HudOpacity;
-        // Owned by the browser window: the HUD floats above the game browser
-        // only, NOT above every other program on the desktop.
-        _hud.Owner = this;
-        _hud.Show();
         for (int i = 0; i < 40; i++) _history.Add(MultiplierMath.SampleCrash());
         this.Left = Math.Max(80, SystemParameters.WorkArea.Left + 80);
         this.Top = Math.Max(80, SystemParameters.WorkArea.Top + 80);
         this.WindowState = WindowState.Normal;
         this.Activate();
         Diag.Log("MainWindow constructed; history seeded=" + _history.Count);
-        Loaded += async (_, __) => await InitWebView();
+        Loaded += async (_, __) =>
+        {
+            // 'this' is shown now, so it can own the HUD. The HUD then floats
+            // above the game browser only, NOT above every other program.
+            _hud.Owner = this;
+            _hud.Show();
+            await InitWebView();
+        };
     }
 
     private async Task InitWebView()
