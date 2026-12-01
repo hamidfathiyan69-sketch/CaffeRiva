@@ -27,6 +27,12 @@ public partial class MainWindow : Window
         for (int i = 0; i < 40; i++) _history.Add(MultiplierMath.SampleCrash());
         MarginSlider.Value = _cfg.Percent;
         MarginLabel.Content = $"{_cfg.Percent:0}%";
+        // make sure the window is actually on-screen and focused
+        this.Left = Math.Max(80, SystemParameters.WorkArea.Left + 80);
+        this.Top = Math.Max(80, SystemParameters.WorkArea.Top + 80);
+        this.WindowState = WindowState.Normal;
+        this.Activate();
+        Diag.Log("MainWindow constructed; history seeded=" + _history.Count);
         Loaded += async (_, __) => await InitWebView();
     }
 
@@ -40,9 +46,11 @@ public partial class MainWindow : Window
                 EnfejarCrash.App.WebViewHelpers.InjectedScript.Script);
             WebView.CoreWebView2.Navigate(_cfg.Home);
             Recompute();
+            Diag.Log("WebView initialized, navigating to " + _cfg.Home);
         }
         catch (Exception ex)
         {
+            Diag.Log("WebView init failed: " + ex.Message);
             // WebView2 runtime missing / init failure should NOT kill the monitor.
             MessageBox.Show(
                 "WebView2 init failed: " + ex.Message +
