@@ -2378,3 +2378,234 @@
 .dos-preview-clone .dos-window-body {
   flex: none;
 }
+
+/* ===== Crash Tactical Monitor ===== */
+.dos-live.is-paused i {
+  background: var(--tx3);
+  animation: none;
+}
+.crash-wrap { gap: 14px; }
+.crash-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 20px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, var(--acc-soft), var(--card2));
+  border: 1px solid var(--bd);
+}
+.crash-hero .lbl {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--tx2);
+}
+.crash-hero-num {
+  font-size: 46px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--acc);
+}
+.crash-hero-sub {
+  font-size: 12px;
+  color: var(--tx2);
+  margin-top: 6px;
+}
+.crash-hero-sub b { color: var(--tx); }
+.crash-pill {
+  font-size: 10.5px;
+  padding: 4px 10px;
+  border-radius: 99px;
+  border: 1px solid var(--bd);
+  color: var(--tx2);
+  text-transform: capitalize;
+  white-space: nowrap;
+}
+.crash-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+.crash-kpi {
+  padding: 12px 14px;
+  border: 1px solid var(--bd);
+  border-radius: 9px;
+  background: var(--card);
+}
+.crash-kpi small { color: var(--tx2); font-size: 10.5px; }
+.crash-kpi strong {
+  display: block;
+  font-size: 18px;
+  font-weight: 600;
+  margin-top: 3px;
+  font-variant-numeric: tabular-nums;
+}
+.crash-strip {
+  padding: 14px 16px;
+}
+.crash-strip > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.crash-strip > header strong { font-size: 12px; font-weight: 500; }
+.crash-bars {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 76px;
+}
+.crash-bar {
+  flex: 1;
+  border-radius: 3px 3px 0 0;
+  min-height: 3px;
+  background: var(--acc);
+  opacity: 0.6;
+}
+.crash-bar.is-last {
+  opacity: 1;
+  box-shadow: 0 0 0 1px var(--acc);
+}
+.crash-baseline-mark {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px dashed var(--acc);
+}
+.crash-baseline-mark::after {
+  content: 'suggestion';
+  position: absolute;
+  right: 0;
+  top: -14px;
+  font-size: 9px;
+  color: var(--acc);
+}
+.crash-forecast {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+.crash-chip {
+  padding: 12px;
+  border: 1px solid var(--bd);
+  border-radius: 10px;
+  background: var(--card);
+  text-align: center;
+}
+.crash-chip small { color: var(--tx2); font-size: 10px; }
+.crash-chip strong {
+  display: block;
+  font-size: 20px;
+  font-weight: 600;
+  margin-top: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.crash-chip .conf {
+  margin-top: 6px;
+  height: 4px;
+  border-radius: 99px;
+  background: var(--acc-soft);
+  overflow: hidden;
+}
+.crash-chip .conf i {
+  display: block;
+  height: 100%;
+  background: var(--acc);
+}
+.crash-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  background: var(--card2);
+}
+.crash-controls label {
+  font-size: 11px;
+  color: var(--tx2);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.crash-controls label span { color: var(--tx); font-weight: 600; }
+.crash-slider { width: 150px; accent-color: var(--acc); }
+.crash-num {
+  width: 96px;
+  padding: 7px 9px;
+  border: 1px solid var(--bd2);
+  border-radius: 7px;
+  background: var(--win);
+  color: var(--tx);
+  font-size: 12px;
+}
+.crash-btn {
+  border: 1px solid var(--bd2);
+  background: var(--win);
+  color: var(--tx);
+  border-radius: 7px;
+  padding: 7px 12px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.crash-btn:hover { background: var(--hv); }
+.crash-btn.primary {
+  background: var(--acc);
+  color: #fff;
+  border-color: transparent;
+}
+.crash-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  color: var(--tx2);
+  cursor: pointer;
+  user-select: none;
+}
+.crash-toggle i {
+  width: 30px;
+  height: 16px;
+  border-radius: 99px;
+  background: var(--bd2);
+  position: relative;
+  transition: 0.15s;
+}
+.crash-toggle i::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fff;
+  transition: 0.15s;
+}
+.crash-toggle.on i { background: var(--acc); }
+.crash-toggle.on i::after { left: 16px; }
+.crash-link {
+  align-self: flex-start;
+  background: none;
+  border: 0;
+  color: var(--tx2);
+  font-size: 11px;
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 0;
+}
+.crash-warn {
+  font-size: 11px;
+  color: var(--tx2);
+  line-height: 1.55;
+  border: 1px solid var(--bd);
+  border-left: 3px solid #f0a500;
+  border-radius: 0 8px 8px 0;
+  padding: 10px 12px;
+  background: var(--card2);
+}
+.crash-warn b { color: var(--tx); }

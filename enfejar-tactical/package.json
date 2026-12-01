@@ -1,0 +1,16 @@
+{
+  "name": "enfejar-tactical",
+  "version": "1.0.0",
+  "description": "Enfejar Crash Tactical Monitor — Windows browser (.exe) with a floating tactical HUD",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "pack:win": "electron-packager . EnfejarTactical --platform=win32 --arch=x64 --out=dist --overwrite"
+  },
+  "author": "CaffeRiva",
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^31.0.0",
+    "electron-packager": "^17.1.1"
+  }
+}

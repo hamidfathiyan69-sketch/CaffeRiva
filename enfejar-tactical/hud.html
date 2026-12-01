@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div id="hud" class="hud">
+      <div class="top">
+        <input id="url" placeholder="crash site URL…" />
+        <button id="go">Go</button>
+      </div>
+
+      <div id="num" class="num">--</div>
+      <div class="lab">tactical cashout · next round</div>
+
+      <div class="stats">
+        <span>pred <b id="pred">--</b></span>
+        <span>−<b id="margin">--</b></span>
+        <span><b id="conf">--</b></span>
+      </div>
+
+      <div class="ctl">
+        <label class="m">margin
+          <input id="margin" type="range" min="5" max="60" value="25" />
+          <i id="marginv">25</i>%
+        </label>
+        <select id="strategy">
+          <option>conservative</option>
+          <option selected>balanced</option>
+          <option>aggressive</option>
+        </select>
+        <button id="sim">sim</button>
+        <span class="add">
+          <input id="add" placeholder="2.55" />
+          <button id="addb">+</button>
+        </span>
+      </div>
+
+      <div class="bar">
+        <span class="dot"></span>
+        <span id="strat">balanced</span>
+        <span class="sp"></span>
+        <button id="reset" title="reset history">⟳</button>
+        <button id="x" title="hide monitor">×</button>
+      </div>
+    </div>
+    <script src="hud.js"></script>
+  </body>
+</html>

@@ -1,0 +1,10 @@
+{
+  "DefaultMultiplier": 2.0,
+  "Min": 1.01,
+  "Max": 1000,
+  "Percent": 25,
+  "Enabled": true,
+  "Strategy": "balanced",
+  "Home": "https://games.parsiga.co",
+  "HudOpacity": 0.9
+}

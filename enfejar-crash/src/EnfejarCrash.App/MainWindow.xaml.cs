@@ -1,0 +1,120 @@
+using EnfejarCrash.Engine;
+using Microsoft.Web.WebView2.Core;
+using System;
+using System.Collections.Generic;
+using System.Text.Json;
+using System.Threading.Tasks;
+using System.Timers;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+
+namespace EnfejarCrash.App;
+
+public partial class MainWindow : Window
+{
+    private readonly List<double> _history = new();
+    private readonly HudWindow _hud = new();
+    private readonly TacticalConfig _cfg;
+    private Timer? _simTimer;
+
+    public MainWindow()
+    {
+        InitializeComponent();
+        _cfg = ConfigLoader.Load();
+        _hud.Opacity = _cfg.HudOpacity;
+        _hud.Show();
+        for (int i = 0; i < 40; i++) _history.Add(MultiplierMath.SampleCrash());
+        MarginSlider.Value = _cfg.Percent;
+        MarginLabel.Content = $"{_cfg.Percent:0}%";
+        Loaded += async (_, __) => await InitWebView();
+    }
+
+    private async Task InitWebView()
+    {
+        await WebView.EnsureCoreWebView2Async();
+        WebView.CoreWebView2!.WebMessageReceived += OnWebMessage;
+        await WebView.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(
+            EnfejarCrash.App.WebViewHelpers.InjectedScript.Script);
+        WebView.CoreWebView2.Navigate(_cfg.Home);
+        Recompute();
+    }
+
+    private void GoBtn_Click(object sender, RoutedEventArgs e) => Navigate(UrlBox.Text);
+
+    private void Navigate(string url)
+    {
+        if (string.IsNullOrWhiteSpace(url)) return;
+        if (!url.StartsWith("http", StringComparison.OrdinalIgnoreCase)) url = "https://" + url;
+        WebView.CoreWebView2?.Navigate(url);
+    }
+
+    private void OnWebMessage(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
+    {
+        try
+        {
+            var msg = JsonSerializer.Deserialize<WebMsg>(e.WebMessageAsJson);
+            if (msg != null && msg.Type == "round") PushHistory(msg.Value);
+        }
+        catch { /* ignore malformed messages */ }
+    }
+
+    private void PushHistory(double v)
+    {
+        if (!double.IsFinite(v) || v <= 0) return;
+        v = Math.Round(v, 2);
+        if (v < 1 || v > 1000) return;
+        if (_history.Count > 119) _history.RemoveAt(0);
+        _history.Add(v);
+        Recompute();
+    }
+
+    private void Recompute()
+    {
+        string strat = ((ComboBoxItem)StrategyCombo.SelectedItem)?.Content?.ToString() ?? "balanced";
+        var pred = MultiplierMath.PredictNext(_history.ToArray(), strat);
+        var tac = MultiplierMath.TacticalCashout(pred.Value, pred.Confidence, _cfg.Percent);
+        _hud.Update(new HudModel(
+            tac.Cashout, pred.Value, tac.MarginPct, pred.Confidence, _history.Count, strat));
+    }
+
+    private void SimBtn_Click(object sender, RoutedEventArgs e)
+    {
+        if (_simTimer == null)
+        {
+            _simTimer = new Timer(2200);
+            _simTimer.Elapsed += (_, __) =>
+                Dispatcher.Invoke(() => PushHistory(MultiplierMath.SampleCrash()));
+            _simTimer.Start();
+            SimBtn.Content = "Sim: on";
+        }
+        else
+        {
+            _simTimer.Stop();
+            _simTimer.Dispose();
+            _simTimer = null;
+            SimBtn.Content = "Sim: off";
+        }
+    }
+
+    private void MarginSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        _cfg.Percent = MarginSlider.Value;
+        MarginLabel.Content = $"{MarginSlider.Value:0}%";
+        Recompute();
+    }
+
+    private void StrategyCombo_SelectionChanged(object sender, SelectionChangedEventArgs e) => Recompute();
+
+    private void AddBtn_Click(object sender, RoutedEventArgs e)
+    {
+        if (double.TryParse(AddBox.Text, out double v)) PushHistory(v);
+        AddBox.Text = "";
+    }
+}
+
+internal sealed class WebMsg
+{
+    public string? Type { get; set; }
+    public double Value { get; set; }
+}

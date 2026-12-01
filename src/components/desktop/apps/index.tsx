@@ -7,6 +7,7 @@ import { HelpdeskApp } from './helpdesk';
 import { DeploysApp } from './deploys';
 import { TerminalApp } from './terminal';
 import { SettingsApp } from './settings';
+import { CrashApp } from './crash';
 const builtins = {
   analytics: AnalyticsApp,
   agents: AgentsApp,
@@ -15,6 +16,7 @@ const builtins = {
   deploys: DeploysApp,
   terminal: TerminalApp,
   settings: SettingsApp,
+  crash: CrashApp,
 };
 class AppBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };

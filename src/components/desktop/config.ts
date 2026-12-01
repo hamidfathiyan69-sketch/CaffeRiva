@@ -63,6 +63,15 @@ export const DESKTOP_APPS: DesktopApp[] = [
     height: 460,
     description: 'Wallpaper, theme, accent',
   },
+  {
+    id: 'crash',
+    name: 'Crash Tactical',
+    glyph: 'chart',
+    hue: 28,
+    width: 500,
+    height: 580,
+    description: 'Predicts next round, suggests a safe cashout',
+  },
 ];
 export const WALLPAPERS = ['Bloom', 'Aurora', 'Dune', 'Graphite'];
 export const ACCENTS = [214, 262, 330, 160, 28, 0];

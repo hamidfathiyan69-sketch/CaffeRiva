@@ -1,0 +1,74 @@
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: transparent; font-family: 'Segoe UI', system-ui, sans-serif; }
+
+.hud {
+  width: 250px;
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(18, 19, 23, 0.82);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5);
+  color: #f1f2f4;
+  user-select: none;
+  cursor: grab;
+}
+.hud:active { cursor: grabbing; }
+
+.top { display: flex; gap: 6px; margin-bottom: 10px; }
+.top input {
+  flex: 1; min-width: 0;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 8px; padding: 6px 8px;
+  color: #fff; font-size: 11px;
+}
+.top button, .ctl button, .add button {
+  background: #2f7bff; color: #fff; border: 0;
+  border-radius: 8px; padding: 6px 10px; font-size: 11px; cursor: pointer;
+}
+.top button:hover { filter: brightness(1.1); }
+
+.num {
+  font-size: 46px; font-weight: 700; line-height: 1;
+  letter-spacing: -0.03em; text-align: center;
+  color: #36d399; font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 18px rgba(54, 211, 153, 0.4);
+}
+.lab { text-align: center; font-size: 10px; color: #aab; margin-top: 4px; letter-spacing: 0.04em; }
+
+.stats {
+  display: flex; justify-content: space-between;
+  margin: 10px 2px 12px; font-size: 10.5px; color: #c7ccd4;
+}
+.stats b { color: #fff; font-weight: 600; }
+
+.ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 10px; color: #c7ccd4; }
+.ctl .m { display: flex; align-items: center; gap: 5px; }
+.ctl .m input[type=range] { width: 78px; accent-color: #2f7bff; }
+.ctl select {
+  background: rgba(255, 255, 255, 0.08); color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 7px; padding: 4px 6px; font-size: 10px;
+}
+.ctl #sim.on { background: #36d399; }
+.add { display: inline-flex; gap: 4px; }
+.add input {
+  width: 52px; background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 7px; padding: 5px 6px; color: #fff; font-size: 10px;
+}
+
+.bar {
+  display: flex; align-items: center; gap: 6px;
+  margin-top: 10px; padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 10px; color: #9aa;
+}
+.bar .dot { width: 7px; height: 7px; border-radius: 50%; background: #36d399; box-shadow: 0 0 8px #36d399; }
+.bar .sp { flex: 1; }
+.bar button {
+  background: rgba(255, 255, 255, 0.08); color: #cdd; border: 0;
+  border-radius: 6px; width: 22px; height: 22px; cursor: pointer; font-size: 12px;
+}
+.bar button:hover { background: rgba(255, 255, 255, 0.16); }
