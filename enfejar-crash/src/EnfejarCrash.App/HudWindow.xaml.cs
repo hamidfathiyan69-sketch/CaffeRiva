@@ -12,7 +12,7 @@ public partial class HudWindow : Window
     {
         Num.Text = m.Cashout.ToString("0.00") + "x";
         Pred.Text = "pred " + m.Predicted.ToString("0.00") + "x";
-        Margin.Text = "-" + m.Margin.ToString("0") + "%";
+        MarginTxt.Text = "-" + m.Margin.ToString("0") + "%";
         Conf.Text = (m.Confidence * 100).ToString("0") + "%";
         Strat.Text = m.Strategy;
     }

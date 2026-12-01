@@ -20,7 +20,7 @@
                  TextAlignment="Center" Margin="0,2,0,0"/>
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,8,0,0">
         <TextBlock x:Name="Pred" Foreground="#fff" FontSize="11"/>
-        <TextBlock x:Name="Margin" Foreground="#fff" FontSize="11" Margin="10,0"/>
+        <TextBlock x:Name="MarginTxt" Foreground="#fff" FontSize="11" Margin="10,0"/>
         <TextBlock x:Name="Conf" Foreground="#fff" FontSize="11"/>
       </StackPanel>
     </StackPanel>
