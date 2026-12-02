@@ -6,10 +6,10 @@ cd /d "%~dp0"
 if not exist "dist" mkdir "dist"
 if not exist "build\obj" mkdir "build\obj"
 
-set "CORE_SRCS=src\hal\framebuffer.cpp src\hal\keyboard.cpp src\hal\memory.cpp src\hal\serial_timer.cpp src\fs\pathutil.cpp src\fs\vfs.cpp src\fs\devfs.cpp src\fs\ext2.cpp src\sys\process.cpp src\sys\syscall.cpp src\userspace\programs.cpp src\userspace\shell.cpp src\kernel.cpp src\platform\win32_window.cpp"
+set "CORE_SRCS=src\hal\framebuffer.cpp src\hal\keyboard.cpp src\hal\memory.cpp src\hal\serial_timer.cpp src\fs\pathutil.cpp src\fs\vfs.cpp src\fs\devfs.cpp src\fs\ext2.cpp src\sys\process.cpp src\sys\syscall.cpp src\userspace\programs.cpp src\userspace\shell.cpp src\gui\canvas.cpp src\gui\desktop.cpp src\kernel.cpp src\platform\win32_window.cpp"
 
 echo ============================================================
-echo   Saynaa OS v0.0.6 - Windows C++20 EXE Builder
+echo   Saynaa OS v0.2.0 - Graphical Desktop C++20 EXE Builder
 echo ============================================================
 
 :: 1. Check if MSVC cl.exe is already in PATH

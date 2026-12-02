@@ -36,6 +36,9 @@ public:
     // for thread-safe Win32 GDI presentation.
     void snapshotPixels(std::vector<std::uint32_t>& out, bool drawCursor = true) const;
 
+    // Copies a full composited GUI desktop frame into the framebuffer.
+    void presentExternalFrame(const std::vector<std::uint32_t>& framePixels);
+
     // Saves current 32-bit framebuffer to a standard uncompressed BMP image file.
     [[nodiscard]] bool saveBmp(const std::string& filePath) const;
 
@@ -62,6 +65,7 @@ private:
     std::uint32_t bgColor_{vgaToColor(0)};
     std::uint32_t accentColor_{0xFF06B6D4u};
     std::vector<std::uint32_t> pixels_;
+    bool externalFrameActive_{false};
     std::function<void(char)> echoCallback_;
     mutable std::mutex mutex_;
     std::atomic<std::uint64_t> revision_{1};

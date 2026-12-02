@@ -87,6 +87,7 @@ void Framebuffer::clear() {
 }
 
 void Framebuffer::clearUnlocked() {
+    externalFrameActive_ = false;
     std::fill(pixels_.begin(), pixels_.end(), bgColor_);
     drawHeaderBannerUnlocked();
     posX_ = marginX_;
@@ -112,11 +113,11 @@ void Framebuffer::drawHeaderBannerUnlocked() {
         height_,
         12,
         10,
-        "SAYNAA OS v0.0.6  |  VBE 1024x768x32  |  Windows C++20 Edition",
+        "SAYNAA OS v0.2.0  |  VBE 1280x720x32  |  Classic Console Mode",
         0xFFE2E8F0u,
         1);
 
-    const std::string_view hint = "F11: Fullscreen  |  Type 'help' for commands";
+    const std::string_view hint = "F2: Graphical Desktop  |  F11: Fullscreen";
     const int hintWidth = static_cast<int>(hint.size()) * kGlyphWidth;
     if (static_cast<int>(width_) > hintWidth + 16) {
         renderStringDirect(
@@ -345,7 +346,7 @@ void Framebuffer::snapshotPixels(std::vector<std::uint32_t>& out, bool drawCurso
     std::lock_guard<std::mutex> lock(mutex_);
     out = pixels_;
 
-    if (drawCursor) {
+    if (drawCursor && !externalFrameActive_) {
         const int curW = kGlyphWidth * fontScale_;
         const int curH = std::max(2, fontScale_ * 2);
         const int curY = posY_ + (kGlyphHeight * fontScale_) - curH;
@@ -360,6 +361,15 @@ void Framebuffer::snapshotPixels(std::vector<std::uint32_t>& out, bool drawCurso
                 }
             }
         }
+    }
+}
+
+void Framebuffer::presentExternalFrame(const std::vector<std::uint32_t>& framePixels) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (framePixels.size() == pixels_.size()) {
+        externalFrameActive_ = true;
+        std::memcpy(pixels_.data(), framePixels.data(), pixels_.size() * sizeof(std::uint32_t));
+        revision_.fetch_add(1, std::memory_order_release);
     }
 }
 

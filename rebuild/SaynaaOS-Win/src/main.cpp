@@ -1,3 +1,4 @@
+#include "saynaa/gui/desktop.hpp"
 #include "saynaa/kernel.hpp"
 #include "saynaa/platform/win32_window.hpp"
 #include "saynaa/userspace/programs.hpp"
@@ -23,17 +24,18 @@ namespace {
 
 void printUsage(const char* prog) {
     std::cout
-        << "Saynaa OS v0.0.6 - Windows Native C++20 Edition\n"
+        << "Saynaa OS v0.2.0 - Graphical Desktop C++20 Edition\n"
         << "Usage: " << prog << " [options]\n\n"
         << "Options:\n"
-        << "  --gui                  Launch Win32 1024x768 VBE desktop window (default on Windows)\n"
-        << "  --console              Run interactive shell in standard terminal/console\n"
-        << "  -c \"<cmd1; cmd2>\"      Execute shell commands non-interactively and exit\n"
-        << "  --disk <disk.img>      Boot from an external ext2 disk image file\n"
-        << "  --export-disk <file>   Generate and export default ext2 ramdisk image\n"
-        << "  --screenshot <file>    Save 1024x768x32bpp BMP framebuffer after execution\n"
-        << "  --scale <1|2|3>        Initial 8x8 bitmap font scale (default: 2)\n"
-        << "  --help                 Display this help message\n";
+        << "  --gui                        Launch Win32 1280x720 Graphical Desktop (default on Windows)\n"
+        << "  --console                    Run interactive shell in standard terminal/console\n"
+        << "  -c \"<cmd1; cmd2>\"            Execute shell commands non-interactively and exit\n"
+        << "  --disk <disk.img>            Boot from an external ext2 disk image file\n"
+        << "  --export-disk <file>         Generate and export default ext2 ramdisk image\n"
+        << "  --screenshot <file>          Save 1280x720x32bpp VBE console BMP after execution\n"
+        << "  --desktop-screenshot <file>  Render and save 1280x720x32bpp Graphical Desktop BMP\n"
+        << "  --scale <1|2|3>              Initial 8x8 bitmap font scale for console (default: 2)\n"
+        << "  --help                       Display this help message\n";
 }
 
 #ifdef _WIN32
@@ -73,7 +75,6 @@ int runConsoleInteractive(saynaa::KernelConfig cfg) {
             kernel.syscalls().sysPutchar('\n');
             break;
         }
-        // Record typed command into VBE framebuffer & serial log without re-echoing to host stdout
         kernel.serial().writeString(line + "\n");
 
         bool shouldExit = false;
@@ -95,6 +96,7 @@ int runApplication(int argc, char** argv) {
     std::string scriptText;
     std::string exportDiskPath;
     std::string screenshotPath;
+    std::string desktopScreenshotPath;
 
     for (int i = 1; i < argc; ++i) {
         const std::string arg = argv[i];
@@ -118,12 +120,14 @@ int runApplication(int argc, char** argv) {
             exportDiskPath = argv[++i];
         } else if (arg == "--screenshot" && i + 1 < argc) {
             screenshotPath = argv[++i];
+        } else if ((arg == "--desktop-screenshot" || arg == "--export-desktop-bmp") && i + 1 < argc) {
+            desktopScreenshotPath = argv[++i];
         } else if (arg == "--scale" && i + 1 < argc) {
             cfg.initialFontScale = std::atoi(argv[++i]);
         }
     }
 
-    if (hasScript || !exportDiskPath.empty() || (!screenshotPath.empty() && !forceGui)) {
+    if (hasScript || !exportDiskPath.empty() || !desktopScreenshotPath.empty() || (!screenshotPath.empty() && !forceGui)) {
 #ifdef _WIN32
         if (hasScript) {
             attachOrAllocConsoleIfNeeded();
@@ -136,7 +140,20 @@ int runApplication(int argc, char** argv) {
             return 1;
         }
         int rc = 0;
-        if (hasScript) {
+        if (!desktopScreenshotPath.empty()) {
+            saynaa::gui::DesktopEnvironment desktop(kernel);
+            if (hasScript) {
+                for (char ch : scriptText) {
+                    desktop.onKeyChar(ch);
+                }
+                desktop.onKeyChar('\n');
+            }
+            desktop.renderFrameIfNeeded(true);
+            if (!kernel.framebuffer().saveBmp(desktopScreenshotPath)) {
+                std::cerr << "Failed to write desktop BMP screenshot to: " << desktopScreenshotPath << "\n";
+                return 1;
+            }
+        } else if (hasScript) {
             rc = kernel.runScript(scriptText);
         }
         if (!exportDiskPath.empty()) {

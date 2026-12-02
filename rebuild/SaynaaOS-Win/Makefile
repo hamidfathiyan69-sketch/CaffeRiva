@@ -14,6 +14,8 @@ CORE_SRCS := \
 	src/sys/syscall.cpp \
 	src/userspace/programs.cpp \
 	src/userspace/shell.cpp \
+	src/gui/canvas.cpp \
+	src/gui/desktop.cpp \
 	src/kernel.cpp \
 	src/platform/win32_window.cpp
 

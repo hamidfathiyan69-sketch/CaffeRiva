@@ -9,8 +9,8 @@ namespace saynaa {
 
 using SSize = std::int64_t;
 
-inline constexpr std::uint32_t kDefaultFbWidth = 1024;
-inline constexpr std::uint32_t kDefaultFbHeight = 768;
+inline constexpr std::uint32_t kDefaultFbWidth = 1280;
+inline constexpr std::uint32_t kDefaultFbHeight = 720;
 inline constexpr std::uint32_t kDefaultFbBpp = 32;
 inline constexpr std::uint32_t kPageSize = 4096;
 inline constexpr std::uint32_t kDefaultRamBytes = 32u * 1024u * 1024u; // 32 MiB simulated physical RAM
@@ -18,7 +18,7 @@ inline constexpr std::size_t kMaxPathLen = 256;
 inline constexpr std::size_t kMaxNameLen = 128;
 
 inline constexpr const char* kOsName = "Saynaa OS";
-inline constexpr const char* kOsVersion = "0.0.6-win-cpp20";
+inline constexpr const char* kOsVersion = "0.2.0-desktop-cpp20";
 
 struct ArgbColor {
     std::uint8_t a{0xFF};

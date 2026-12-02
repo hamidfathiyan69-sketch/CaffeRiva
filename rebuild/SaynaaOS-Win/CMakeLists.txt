@@ -1,8 +1,8 @@
 cmake_minimum_required(VERSION 3.16)
 
 project(SaynaaOS
-    VERSION 0.0.6
-    DESCRIPTION "Saynaa OS v0.0.6 - Windows Native C++20 Edition"
+    VERSION 0.2.0
+    DESCRIPTION "Saynaa OS v0.2.0 - Graphical Desktop C++20 Edition"
     LANGUAGES CXX
 )
 
@@ -25,6 +25,8 @@ set(SAYNAA_CORE_SOURCES
     src/sys/syscall.cpp
     src/userspace/programs.cpp
     src/userspace/shell.cpp
+    src/gui/canvas.cpp
+    src/gui/desktop.cpp
     src/kernel.cpp
     src/platform/win32_window.cpp
 )
