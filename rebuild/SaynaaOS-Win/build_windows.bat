@@ -80,21 +80,21 @@ if %ERRORLEVEL% EQU 0 (
 cl.exe /nologo /std:c++20 /O2 /EHsc /utf-8 /W4 /permissive- ^
     /DNOMINMAX /DWIN32_LEAN_AND_MEAN /D_CRT_SECURE_NO_WARNINGS /DSAYNAA_WIN32_SUBSYSTEM ^
     /Iinclude %CORE_SRCS% src\main.cpp %RES_OBJ% ^
-    /Fo"build\obj\\" /Fe"dist\SaynaaOS.exe" ^
+    /Fobuild\obj\ /Fedist\SaynaaOS.exe ^
     /link /SUBSYSTEM:WINDOWS user32.lib gdi32.lib shell32.lib
 if %ERRORLEVEL% NEQ 0 exit /b %ERRORLEVEL%
 
 cl.exe /nologo /std:c++20 /O2 /EHsc /utf-8 /W4 /permissive- ^
     /DNOMINMAX /DWIN32_LEAN_AND_MEAN /D_CRT_SECURE_NO_WARNINGS ^
     /Iinclude %CORE_SRCS% src\main.cpp ^
-    /Fo"build\obj\\" /Fe"dist\SaynaaOS-cli.exe" ^
+    /Fobuild\obj\ /Fedist\SaynaaOS-cli.exe ^
     /link /SUBSYSTEM:CONSOLE user32.lib gdi32.lib shell32.lib
 if %ERRORLEVEL% NEQ 0 exit /b %ERRORLEVEL%
 
 cl.exe /nologo /std:c++20 /O2 /EHsc /utf-8 /W4 /permissive- ^
     /DNOMINMAX /DWIN32_LEAN_AND_MEAN /D_CRT_SECURE_NO_WARNINGS ^
     /Iinclude %CORE_SRCS% tests\kernel_tests.cpp ^
-    /Fo"build\obj\\" /Fe"build\saynaa_tests.exe" ^
+    /Fobuild\obj\ /Febuild\saynaa_tests.exe ^
     /link /SUBSYSTEM:CONSOLE user32.lib gdi32.lib shell32.lib
 if %ERRORLEVEL% NEQ 0 exit /b %ERRORLEVEL%
 goto :run_tests_and_done

@@ -21,7 +21,16 @@ jobs:
         run: cmake -S . -B build -A x64
 
       - name: Build Release EXE (MSVC)
-        run: cmake --build build --config Release
+        shell: pwsh
+        run: |
+          $out = cmake --build build --config Release 2>&1
+          $code = $LASTEXITCODE
+          $out | ForEach-Object { Write-Host $_ }
+          if ($code -ne 0) {
+            $errLines = ($out | Select-String -Pattern "error|fatal|LNK|CVT" | Select-Object -First 8) -join " | "
+            Write-Host "::error title=MSVC Build Error::$errLines"
+            exit $code
+          }
 
       - name: Run C++20 Kernel Unit Tests
         run: ctest --test-dir build -C Release --output-on-failure
@@ -44,7 +53,16 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Test One-Click build_windows.bat
-        run: cmd /c build_windows.bat
+        shell: pwsh
+        run: |
+          $out = cmd /c build_windows.bat 2>&1
+          $code = $LASTEXITCODE
+          $out | ForEach-Object { Write-Host $_ }
+          if ($code -ne 0) {
+            $errLines = ($out | Select-String -Pattern "error|fatal|LNK|CVT|ERROR" | Select-Object -First 8) -join " | "
+            Write-Host "::error title=Batch Build Error::$errLines"
+            exit $code
+          }
 
       - name: Smoke Test CLI Execution & Ramdisk Export on Windows
         run: |

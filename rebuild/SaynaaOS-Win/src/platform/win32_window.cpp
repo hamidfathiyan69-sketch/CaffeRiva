@@ -55,9 +55,11 @@ struct WindowContext {
     bool cursorVisible{true};
     UINT tickCounter{0};
     bool isFullscreen{false};
-    WINDOWPLACEMENT savedPlacement{sizeof(WINDOWPLACEMENT)};
+    WINDOWPLACEMENT savedPlacement{};
 
-    explicit WindowContext(KernelConfig cfg) : kernel(std::move(cfg)) {}
+    explicit WindowContext(KernelConfig cfg) : kernel(std::move(cfg)) {
+        savedPlacement.length = static_cast<UINT>(sizeof(WINDOWPLACEMENT));
+    }
 };
 
 void enablePerMonitorDpiAwareness() {
@@ -108,7 +110,8 @@ HMENU buildMainMenu() {
 void toggleFullscreen(HWND hwnd, WindowContext& ctx) {
     const DWORD style = static_cast<DWORD>(GetWindowLongPtrW(hwnd, GWL_STYLE));
     if (!ctx.isFullscreen) {
-        MONITORINFO mi{sizeof(mi)};
+        MONITORINFO mi{};
+        mi.cbSize = static_cast<DWORD>(sizeof(mi));
         if (GetWindowPlacement(hwnd, &ctx.savedPlacement) &&
             GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTOPRIMARY), &mi)) {
             SetWindowLongPtrW(hwnd, GWL_STYLE, style & ~WS_OVERLAPPEDWINDOW);
