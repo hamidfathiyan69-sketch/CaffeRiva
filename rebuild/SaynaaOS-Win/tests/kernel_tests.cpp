@@ -83,44 +83,48 @@ void testExt2BuilderAndMount() {
 }
 
 void testKernelShellAndFixedBugs() {
+    const auto tmpDir = std::filesystem::temp_directory_path();
     saynaa::KernelConfig cfg{};
-    cfg.serialLogPath = "/tmp/saynaa_test_serial.log";
+    cfg.serialLogPath = (tmpDir / "saynaa_test_serial.log").string();
     cfg.echoToStdout = false;
+    const std::string bmpPath = (tmpDir / "saynaa_test_fb.bmp").string();
 
-    saynaa::Kernel kernel(cfg);
-    CHECK(kernel.boot());
+    {
+        saynaa::Kernel kernel(cfg);
+        CHECK(kernel.boot());
 
-    // 1. Verify `cd` builtin actually updates shell CWD (fixes original Saynaa OS 0.0.6 child-only cd bug)
-    CHECK(kernel.runScript("cd /etc; pwd") == 0);
-    std::string cwd;
-    kernel.syscalls().sysGetCwd(cwd);
-    CHECK(cwd == "/etc");
+        // 1. Verify `cd` builtin actually updates shell CWD (fixes original Saynaa OS 0.0.6 child-only cd bug)
+        CHECK(kernel.runScript("cd /etc; pwd") == 0);
+        std::string cwd;
+        kernel.syscalls().sysGetCwd(cwd);
+        CHECK(cwd == "/etc");
 
-    // 2. Verify `ls` with no arguments lists `/etc` (fixes original Saynaa OS 0.0.6 hardcoded "/" bug)
-    CHECK(kernel.runScript("ls") == 0);
-    const std::string logAfterLs = kernel.serial().recentLog();
-    CHECK(logAfterLs.find("os-release") != std::string::npos);
+        // 2. Verify `ls` with no arguments lists `/etc` (fixes original Saynaa OS 0.0.6 hardcoded "/" bug)
+        CHECK(kernel.runScript("ls") == 0);
+        const std::string logAfterLs = kernel.serial().recentLog();
+        CHECK(logAfterLs.find("os-release") != std::string::npos);
 
-    // 3. Verify writable `/home/user` file creation, reading, and removal
-    CHECK(kernel.runScript("cd /home/user; write test.txt Salam_Saynaa_Win; cat test.txt") == 0);
-    CHECK(kernel.serial().recentLog().find("Salam_Saynaa_Win") != std::string::npos);
-    CHECK(kernel.runScript("rm /home/user/test.txt") == 0);
+        // 3. Verify writable `/home/user` file creation, reading, and removal
+        CHECK(kernel.runScript("cd /home/user; write test.txt Salam_Saynaa_Win; cat test.txt") == 0);
+        CHECK(kernel.serial().recentLog().find("Salam_Saynaa_Win") != std::string::npos);
+        CHECK(kernel.runScript("rm /home/user/test.txt") == 0);
 
-    // 4. Verify `/dev/uptime` and `/dev/meminfo` virtual device reads
-    CHECK(kernel.runScript("cat /dev/uptime; cat /dev/meminfo; hello; ps; mem; sysinfo") == 0);
-    CHECK(kernel.serial().recentLog().find("Hello from userspace via sys_write!") != std::string::npos);
+        // 4. Verify `/dev/uptime` and `/dev/meminfo` virtual device reads
+        CHECK(kernel.runScript("cat /dev/uptime; cat /dev/meminfo; hello; ps; mem; sysinfo") == 0);
+        CHECK(kernel.serial().recentLog().find("Hello from userspace via sys_write!") != std::string::npos);
 
-    // 5. Verify vertical scrolling on >100 lines without out-of-bounds crash & BMP export
-    for (int i = 0; i < 80; ++i) {
-        kernel.kprintf("Scroll stress line " + std::to_string(i) + "\n");
+        // 5. Verify vertical scrolling on >100 lines without out-of-bounds crash & BMP export
+        for (int i = 0; i < 80; ++i) {
+            kernel.kprintf("Scroll stress line " + std::to_string(i) + "\n");
+        }
+        CHECK(kernel.framebuffer().saveBmp(bmpPath));
+        CHECK(std::filesystem::exists(bmpPath));
+        CHECK(std::filesystem::file_size(bmpPath) == 54u + 1024u * 768u * 4u);
     }
-    const std::string bmpPath = "/tmp/saynaa_test_fb.bmp";
-    CHECK(kernel.framebuffer().saveBmp(bmpPath));
-    CHECK(std::filesystem::exists(bmpPath));
-    CHECK(std::filesystem::file_size(bmpPath) == 54u + 1024u * 768u * 4u);
 
-    std::filesystem::remove(bmpPath);
-    std::filesystem::remove(cfg.serialLogPath);
+    std::error_code ec;
+    std::filesystem::remove(bmpPath, ec);
+    std::filesystem::remove(cfg.serialLogPath, ec);
 }
 
 } // namespace
