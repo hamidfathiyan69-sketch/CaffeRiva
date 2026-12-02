@@ -1,0 +1,28 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Run / Debug SaynaaOS.exe (MSVC Debugger)",
+      "type": "cppvsdbg",
+      "request": "launch",
+      "program": "${workspaceFolder}/dist/SaynaaOS.exe",
+      "args": [],
+      "stopAtEntry": false,
+      "cwd": "${workspaceFolder}",
+      "environment": [],
+      "preLaunchTask": "Build SaynaaOS.exe (Windows Auto-Detect MSVC / MinGW / Clang)"
+    },
+    {
+      "name": "Run / Debug SaynaaOS.exe (MinGW / GDB)",
+      "type": "cppdbg",
+      "request": "launch",
+      "program": "${workspaceFolder}/dist/SaynaaOS.exe",
+      "args": [],
+      "stopAtEntry": false,
+      "cwd": "${workspaceFolder}",
+      "MIMode": "gdb",
+      "miDebuggerPath": "gdb.exe",
+      "preLaunchTask": "Build SaynaaOS.exe (Windows Auto-Detect MSVC / MinGW / Clang)"
+    }
+  ]
+}

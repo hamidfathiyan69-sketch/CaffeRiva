@@ -1,0 +1,44 @@
+{
+  "configurations": [
+    {
+      "name": "Win32-MSVC",
+      "includePath": [
+        "${workspaceFolder}/include"
+      ],
+      "defines": [
+        "_WIN32",
+        "WIN32_LEAN_AND_MEAN",
+        "NOMINMAX",
+        "SAYNAA_WIN32_SUBSYSTEM"
+      ],
+      "cStandard": "c17",
+      "cppStandard": "c++20",
+      "intelliSenseMode": "windows-msvc-x64"
+    },
+    {
+      "name": "Win32-MinGW",
+      "includePath": [
+        "${workspaceFolder}/include"
+      ],
+      "defines": [
+        "_WIN32",
+        "WIN32_LEAN_AND_MEAN",
+        "NOMINMAX",
+        "SAYNAA_WIN32_SUBSYSTEM"
+      ],
+      "cStandard": "c17",
+      "cppStandard": "c++20",
+      "intelliSenseMode": "windows-gcc-x64"
+    },
+    {
+      "name": "Linux",
+      "includePath": [
+        "${workspaceFolder}/include"
+      ],
+      "cStandard": "c17",
+      "cppStandard": "c++20",
+      "intelliSenseMode": "linux-gcc-x64"
+    }
+  ],
+  "version": 4
+}

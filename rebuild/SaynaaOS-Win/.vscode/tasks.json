@@ -1,0 +1,53 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Build SaynaaOS.exe (Windows Auto-Detect MSVC / MinGW / Clang)",
+      "type": "shell",
+      "windows": {
+        "command": "${workspaceFolder}\\build_windows.bat"
+      },
+      "linux": {
+        "command": "make all test"
+      },
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "problemMatcher": ["$msCompile", "$gcc"],
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": true
+      }
+    },
+    {
+      "label": "Build & Run SaynaaOS.exe",
+      "type": "shell",
+      "windows": {
+        "command": "powershell -ExecutionPolicy Bypass -File \"${workspaceFolder}\\build_windows.ps1\" -RunAfterBuild"
+      },
+      "linux": {
+        "command": "make all && ./dist/saynaa-os --console"
+      },
+      "problemMatcher": ["$msCompile", "$gcc"]
+    },
+    {
+      "label": "CMake: Configure & Build Release",
+      "type": "shell",
+      "command": "cmake -S . -B build/cmake -DCMAKE_BUILD_TYPE=Release && cmake --build build/cmake --config Release",
+      "problemMatcher": ["$msCompile", "$gcc"]
+    },
+    {
+      "label": "Run Kernel Unit Tests",
+      "type": "shell",
+      "windows": {
+        "command": "${workspaceFolder}\\build\\saynaa_tests.exe"
+      },
+      "linux": {
+        "command": "make test"
+      },
+      "dependsOn": "Build SaynaaOS.exe (Windows Auto-Detect MSVC / MinGW / Clang)"
+    }
+  ]
+}

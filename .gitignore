@@ -16,3 +16,11 @@ test-results/
 
 # Downloadable project archives (deliverables, not source).
 downloads/
+
+# Read-only reference archive & extracted static-analysis copy for Saynaa OS.
+original-test/
+analysis/
+rebuild/SaynaaOS-Win/build/
+rebuild/SaynaaOS-Win/dist/
+serial.log
+

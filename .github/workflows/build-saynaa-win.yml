@@ -1,0 +1,60 @@
+name: Build SaynaaOS Windows EXE
+
+on:
+  push:
+    branches:
+      - "main"
+      - "arena/**"
+  workflow_dispatch:
+
+jobs:
+  windows-msvc-cmake:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: rebuild/SaynaaOS-Win
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Configure CMake (MSVC x64)
+        run: cmake -S . -B build -A x64
+
+      - name: Build Release EXE (MSVC)
+        run: cmake --build build --config Release
+
+      - name: Run C++20 Kernel Unit Tests
+        run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Upload MSVC SaynaaOS.exe Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SaynaaOS-Windows-MSVC-x64
+          path: |
+            rebuild/SaynaaOS-Win/build/Release/SaynaaOS.exe
+            rebuild/SaynaaOS-Win/build/Release/SaynaaOS-cli.exe
+
+  windows-batch-builder:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: rebuild/SaynaaOS-Win
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Test One-Click build_windows.bat
+        run: cmd /c build_windows.bat
+
+      - name: Smoke Test CLI Execution & Ramdisk Export on Windows
+        run: |
+          .\dist\SaynaaOS-cli.exe -c "sysinfo; ls -l /; cd /home/user; write win.txt HelloWindows; cat win.txt; hello" --export-disk .\dist\disk.img --screenshot .\dist\boot-win.bmp
+
+      - name: Upload One-Click Built SaynaaOS.exe Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SaynaaOS-Windows-Ready-EXE
+          path: |
+            rebuild/SaynaaOS-Win/dist/SaynaaOS.exe
+            rebuild/SaynaaOS-Win/dist/SaynaaOS-cli.exe
+            rebuild/SaynaaOS-Win/dist/boot-win.bmp

@@ -1,0 +1,6 @@
+{
+  "cmake.configureOnOpen": true,
+  "cmake.buildDirectory": "${workspaceFolder}/build/cmake",
+  "files.encoding": "utf8",
+  "C_Cpp.default.cppStandard": "c++20"
+}
